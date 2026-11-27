@@ -87,6 +87,9 @@ export class ProjectEntity {
     })
     defectSeq: number;
 
+    @Column({name: 'task_seq', type: 'int', default: 0, select: false})
+    taskSeq: number;
+
     // Для подписи «BILL · 484 сценария» в переключателе и счётчика в сайдбаре
     @VirtualColumn({
         type: 'int',

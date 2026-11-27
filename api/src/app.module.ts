@@ -1,3 +1,4 @@
+import {TaskModule} from "./tasks/task.module.js";
 import {NotesModule} from './notes/notes.module.js';
 import {Module} from "@nestjs/common";
 import {TypeOrmModule} from "@nestjs/typeorm";
@@ -31,6 +32,7 @@ import {NotificationModule} from "./notifications/notification.module.js";
         WikiModule,
         NotificationModule,
         NotesModule,
+        TaskModule,
     ],
     controllers: [],
     providers: []

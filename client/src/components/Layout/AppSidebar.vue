@@ -7,6 +7,15 @@
       <nav v-if="current" class="sidebar__sections">
         <template v-if="!wikiOnly">
           <RouterLink
+              :to="{ name: 'tasks', params: { key: current.key } }"
+              class="nav-item nav-item--section"
+              :title="collapsed ? 'Задачи' : null"
+              :class="{ 'nav-item--active': $route.meta.section === 'tasks' }"
+          >
+            <TaskListIcon/>
+            <span class="nav-item__label">Задачи</span>
+          </RouterLink>
+          <RouterLink
               :to="{ name: 'defects', params: { key: current.key } }"
               class="nav-item nav-item--section"
               :title="collapsed ? 'Дефекты' : null"
@@ -66,6 +75,7 @@ import UserAvatar from "@/components/UserAvatar.vue";
 import LogOutIcon from "@/components/Icons/LogOutIcon.vue";
 import ShieldIcon from "@/components/Icons/ShieldIcon.vue";
 import FolderClosedIcon from "@/components/Icons/FolderClosedIcon.vue";
+import TaskListIcon from "@/components/Icons/TaskListIcon.vue";
 import BugIcon from "@/components/Icons/BugIcon.vue";
 import PencilIcon from "@/components/Icons/PencilIcon.vue";
 import BookIcon from "@/components/Icons/BookIcon.vue";
@@ -73,7 +83,7 @@ import ProjectSwitcher from "@/components/Layout/ProjectSwitcher.vue";
 
 export default {
   name: 'AppSidebar',
-  components: {UserAvatar, LogOutIcon, ShieldIcon, FolderClosedIcon, BugIcon, BookIcon, PencilIcon, ProjectSwitcher},
+  components: {TaskListIcon, UserAvatar, LogOutIcon, ShieldIcon, FolderClosedIcon, BugIcon, BookIcon, PencilIcon, ProjectSwitcher},
 
   computed: {
     ...mapState(useAuthStore, ['user']),

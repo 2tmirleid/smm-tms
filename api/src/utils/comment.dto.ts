@@ -1,8 +1,6 @@
+import type {UserEntity} from "../entities/user.entity.js";
 import {ApiProperty} from "@nestjs/swagger";
 import {IsNotEmpty, IsString, MaxLength} from "class-validator";
-import type {DefectCommentEntity} from "../entities/defect.comment.entity.js";
-import type {ScenarioCommentEntity} from "../entities/scenario.comment.entity.js";
-import type {WikiCommentEntity} from "../entities/wiki.comment.entity.js";
 import {summaryOf, UserSummaryDto} from "../users/dto/user.summary.dto.js";
 import {Trim} from "../utils/validation.js";
 
@@ -23,7 +21,7 @@ export class CommentDto {
     edited: boolean;
 
     /** comment — с author; у сценариев, дефектов и страниц вики комментарии устроены одинаково */
-    static from(comment: ScenarioCommentEntity | DefectCommentEntity | WikiCommentEntity): CommentDto {
+    static from(comment: {id: number; author: UserEntity | null; body: string; createdAt: Date; updatedAt: Date}): CommentDto {
         return {
             id: comment.id,
             author: summaryOf(comment.author),

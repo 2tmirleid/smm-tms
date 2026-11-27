@@ -15,6 +15,7 @@ const canWrite = (user, project, roles) =>
 
 export const canEditScenarios = (user, project) => canWrite(user, project, ['lead', 'qa', 'aqa'])
 export const canDeleteScenarios = (user, project) => canWrite(user, project, ['lead'])
+export const canModerateProjectComments = (user, project) => canWrite(user, project, ['lead'])
 export const canComment = (user, project) => canWrite(user, project, ['lead', 'qa', 'aqa', 'analyst'])
 
 // Тест-планы (api/src/plans/test.plan.service.ts): создают, меняют и архивируют лид, QA, AQA и админ; удаляют лид и админ

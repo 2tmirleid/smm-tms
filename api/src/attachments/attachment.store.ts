@@ -11,7 +11,7 @@ export type UploadedAttachment = Pick<Express.Multer.File, 'filename' | 'origina
 
 /** Чьё вложение: сценария, результата сценария в прогоне (stepIndex — к какому шагу, null — ко всему результату), дефекта, страницы или шаблона вики */
 export type AttachmentOwner = {scenarioId: number} | {runItemId: number; stepIndex: number | null} | {defectId: number} | {wikiPageId: number}
-    | {wikiTemplateId: number} | {noteId: number};
+    | {wikiTemplateId: number} | {noteId: number} | {taskId: number};
 
 export interface AttachmentWithUrl {
     attachment: AttachmentEntity;

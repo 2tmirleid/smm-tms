@@ -1,3 +1,4 @@
+import TasksPage from '@/pages/TasksPage.vue'
 import NotesPage from '@/pages/NotesPage.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -104,6 +105,13 @@ const routes = [
                 name: 'projects',
                 component: ProjectsPage,
                 meta: { breadcrumbs: ['Проекты'] },
+            },
+            {
+                path: 'projects/:key/tasks/:task(\\d+)?',
+                name: 'tasks',
+                component: TasksPage,
+                props: (route) => ({ projectKey: projectKeyOf(route), number: optionalNumber(route.params.task) }),
+                meta: { section: 'tasks', breadcrumbs: (route) => [projectCrumb(route), crumb('Задачи')] },
             },
             defectsRoute('', 'defects', 'summary'),
             defectsRoute('/new', 'defect-new', 'new'),

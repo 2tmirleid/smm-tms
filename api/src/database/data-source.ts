@@ -1,3 +1,6 @@
+import {TaskLinkEntity} from "../entities/task.link.entity.js";
+import {TaskEntity} from "../entities/task.entity.js";
+import {TaskCommentEntity} from "../entities/task.comment.entity.js";
 import {NoteFolderEntity} from '../entities/note.folder.entity.js';
 import {NoteEntity} from '../entities/note.entity.js';
 import "dotenv/config";
@@ -44,6 +47,9 @@ export const dataSourceOptions: DataSourceOptions = {
     entities: [
         NoteFolderEntity,
         NoteEntity,
+        TaskEntity,
+        TaskCommentEntity,
+        TaskLinkEntity,
         UserEntity,
         NotificationEntity,
         WatchEntity,

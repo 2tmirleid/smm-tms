@@ -1,3 +1,4 @@
+import {TaskEntity} from "./task.entity.js";
 import {NoteEntity} from "./note.entity.js";
 import {Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn} from "typeorm";
 import {DefectEntity} from "./defect.entity.js";
@@ -11,7 +12,7 @@ import {WikiTemplateEntity} from "./wiki.template.entity.js";
  * Приложенный файл. Принадлежит сценарию, результату сценария в прогоне (тогда может относиться
  * к конкретному шагу), дефекту, странице или шаблону вики. Сам файл лежит на диске под storageName, см. AttachmentStorage
  */
-@Check('"scenario_id" IS NOT NULL OR "run_item_id" IS NOT NULL OR "defect_id" IS NOT NULL OR "wiki_page_id" IS NOT NULL OR "wiki_template_id" IS NOT NULL OR "note_id" IS NOT NULL')
+@Check('"scenario_id" IS NOT NULL OR "run_item_id" IS NOT NULL OR "defect_id" IS NOT NULL OR "wiki_page_id" IS NOT NULL OR "wiki_template_id" IS NOT NULL OR "note_id" IS NOT NULL OR "task_id" IS NOT NULL')
 @Entity({name: 'attachments'})
 export class AttachmentEntity {
     @PrimaryGeneratedColumn()
@@ -63,6 +64,14 @@ export class AttachmentEntity {
     @ManyToOne(() => NoteEntity, {onDelete: 'CASCADE'})
     @JoinColumn({name: 'note_id'})
     note: NoteEntity | null;
+
+    @Index()
+    @Column({name: 'task_id', type: 'int', nullable: true})
+    taskId: number | null;
+
+    @ManyToOne(() => TaskEntity, {onDelete: 'CASCADE'})
+    @JoinColumn({name: 'task_id'})
+    task: TaskEntity | null;
 
     // Номер шага в снимке сценария (индекс в TestRunItemEntity.steps); null — файл ко всему результату
     @Column({name: 'step_index', type: 'int', nullable: true})
