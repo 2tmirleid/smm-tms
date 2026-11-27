@@ -1,0 +1,49 @@
+# Сайт и API на одном домене: статика клиента отсюда, /api и /upload — в контейнер api.
+# ${NGINX_MAX_BODY_SIZE} подставляется при старте контейнера (envsubst образа nginx), остальные $-переменные — nginx
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # Имя api — через DNS Docker при каждом запросе: после пересоздания контейнера api у него новый адрес
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api_upstream http://api:8080;
+
+    # Вложения к сценариям и дефектам — скриншоты, логи, видео
+    client_max_body_size ${NGINX_MAX_BODY_SIZE};
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    location /api/ {
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Большие файлы — сразу в API, без буфера на диске nginx; экспорт в PDF может думать долго
+        proxy_request_buffering off;
+        proxy_read_timeout 120s;
+    }
+
+    # Аватары
+    location /upload/ {
+        proxy_pass $api_upstream;
+        proxy_set_header Host $host;
+    }
+
+    # Файлы сборки с хешем в имени — навсегда
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # Маршруты SPA (/projects/BILL/wiki/3 …) — index.html, его не кешируем: после обновления подтянется новая сборка
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+}

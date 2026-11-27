@@ -1,0 +1,69 @@
+# TMS целиком: Postgres, API (NestJS) и веб (nginx со сборкой клиента и прокси к API).
+# Перед первым запуском: cp .env.example .env и заполнить. Запуск: docker compose up -d --build
+# name: tms
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tms}
+      POSTGRES_USER: ${POSTGRES_USER:-tms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-tms}
+      POSTGRES_USER: ${POSTGRES_USER:-tms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Укажите JWT_ACCESS_SECRET в .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@tms.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      IS_PROD: ${IS_PROD:-false}
+      # Впереди nginx из сервиса web; если перед ним ещё ваш прокси с HTTPS — 2
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      DB_LOGGING: ${DB_LOGGING:-false}
+      CHROME_NO_SANDBOX: "true"
+      # Адрес сайта для ссылок в выгрузках; пусто — адрес, с которого выгрузили
+      APP_URL: ${APP_URL:-}
+    volumes:
+      # Аватары и вложения
+      - uploads:/app/upload
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/docs').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # Первый старт: миграции базы
+      start_period: 60s
+
+  web:
+    build: ./client
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NGINX_MAX_BODY_SIZE: ${MAX_UPLOAD_SIZE:-200m}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+
+volumes:
+  pgdata:
+  uploads:

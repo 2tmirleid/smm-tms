@@ -1,0 +1,525 @@
+/* ==========================================================================
+   TMS — дизайн-токены (направление D, «тихий нейтральный»)
+   Светлая тема. Чистый нейтральный серый, один почти чёрный акцент,
+   цвет только в статусах.
+   ========================================================================== */
+
+/* Шрифты: подключить в <head> до стилей
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+*/
+
+:root {
+  /* --- Типографика ------------------------------------------------------ */
+  --font-ui:   'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+
+  --text-h1:      26px;  /* заголовок страницы, weight 600, letter-spacing -.015em */
+  --text-h1-lg:   28px;  /* заголовок сценария / чек-листа */
+  --text-h2:      15px;  /* заголовок блока, weight 600 */
+  --text-body:    15px;  /* основной текст, шаги, строки списков */
+  --text-ui:    14.5px;  /* элементы интерфейса, таблицы */
+  --text-sm:     14px;   /* вторичные подписи, кнопки-ссылки */
+  --text-xs:   13.5px;   /* мелкие подписи */
+  --text-label: 12.5px;  /* НАДПИСИ КАПСОМ: letter-spacing .05em, text-transform uppercase */
+  --text-mono:  13px;    /* ID, коды, пути */
+
+  --leading-text: 1.6;   /* абзацы */
+  --leading-ui:   1.45;  /* строки таблиц */
+
+  /* --- Поверхности ------------------------------------------------------ */
+  --bg:            #FFFFFF;  /* фон страницы и панелей */
+  --bg-muted:      #FAFAFB;  /* сайдбар-заглушка, строка в фокусе правки */
+  --bg-selected:   #F0F0F2;  /* выбранный узел дерева, фон чипа, аватар */
+
+  /* --- Границы ---------------------------------------------------------- */
+  --border:        #E3E3E5;  /* основные границы, шапка, панели */
+  --border-field:  #DEDEE0;  /* поля ввода, вторичные кнопки */
+  --border-soft:   #ECECEE;  /* разделители внутри блока, направляющие дерева */
+  --border-faint:  #F2F2F4;  /* разделители строк в длинных списках */
+  --border-dashed: #D2D2D6;  /* пунктирные рамки «добавить» */
+
+  /* --- Текст ------------------------------------------------------------ */
+  --fg:            #1A1A1C;  /* основной текст, он же акцент */
+  --fg-strong-2:   #2E2E33;  /* тело таблиц, ожидаемый результат */
+  --fg-label:      #3F3F45;  /* подписи к полям */
+  --fg-secondary:  #5C5C64;  /* вторичный текст (контраст 6.4:1) */
+  --fg-muted:      #74747C;  /* приглушённый, минимум для 14px (4.6:1) */
+  --fg-icon:       #8E8E96;  /* ТОЛЬКО иконки и декор, для текста не годится */
+  --fg-on-accent:  #FFFFFF;
+
+  /* --- Акцент (почти чёрный) -------------------------------------------- */
+  --accent:        #1A1A1C;  /* главная кнопка, активная вкладка, чекбокс */
+  --link:          #3A4A5E;
+  --link-hover:    #26313F;
+  --link-underline:#C3CBD4;  /* border-bottom у ссылок в тексте */
+
+  /* --- Статусы (приглушённые, только точки/текст, не заливки) ------------ */
+  --st-passed:     #3E6B4F;  /* пройден  (6.3:1) */
+  --st-failed:     #9E4038;  /* упал     (6.5:1) */
+  --st-blocked:    #8A6B2A;  /* заблокирован / сломан (5.1:1) */
+  --st-skipped:    #74747C;  /* пропущен / не запускался */
+  --st-idle-dot:   #C9C9CE;  /* серая точка «не запускался» */
+  --st-failed-box: #E8DCDA;  /* рамка блока «фактический результат» */
+  --st-track:      #ECECEE;  /* фон полосы прогресса */
+
+  /* --- Сценарии (макеты J1/J2) --------------------------------------------- */
+  --st-active:     #3E7A55;  /* значок «активный» в дереве */
+  --st-active-bg:  #EAF3ED;  /* чип «Активный» */
+  --st-active-fg:  #2F6544;
+  --st-draft:      #A3A3AB;  /* значки «черновик» и «архив» */
+  --fg-disabled:   #9A9AA2;  /* архивный сценарий в дереве */
+  --bg-code:       #F2F2F4;  /* `код` в тексте сценария */
+  --bg-head:       #F7F7F9;  /* шапка таблицы шагов */
+  --brand-line:    #CDD1F2;  /* линия у действий общего шага */
+  --jira:          #0052CC;  /* фирменный цвет Jira — ссылки на задачи */
+
+  /* --- Прогоны (макеты L1–L3) ---------------------------------------------- */
+  --run-passed:       #3E7A55;  /* сегменты полос и значки результатов */
+  --run-failed:       #B0453C;
+  --run-blocked:      #B58D3A;
+  --run-blocked-icon: #93702A;  /* значок «блокирован» в дереве прогона */
+  --run-skipped:      #B4B4BB;
+  --run-idle:         #A3A3AB;  /* «не начат», невыбранные кнопки статуса */
+  --run-track:        #E7E7EA;  /* фон полосы результатов */
+  --run-passed-fg:    #2F6544;  /* счётчики, подписи и выбранные значки */
+  --run-failed-fg:    #93392F;
+  --run-blocked-fg:   #7A5C1D;
+  --run-passed-bg:    #E3F0E7;  /* выбранная кнопка статуса шага */
+  --run-failed-bg:    #F6E3E0;
+  --run-blocked-bg:   #F4EBD8;
+  --run-skipped-bg:   #ECECEF;
+  --run-failed-row:   #FCF6F5;  /* строка непройденного шага */
+  --run-blocked-row:  #FCF9F2;
+  --run-failed-line:  #E3C9C5;  /* рамка поля «Фактический результат» */
+  --run-blocked-line: #E5D6B5;
+  --run-step-border:  #D6D6DC;  /* рамка кнопок статуса и вердикта */
+  --run-failed-chip:  #F7E8E6;  /* чипы «Упал» и «Блокирован» (макет K2) */
+  --run-blocked-chip: #F6EFE0;
+  --run-left:         #E0E0E4;  /* квадратик «не начато» в легенде прогресса */
+  --run-strip-passed: #7FB08F;  /* полоска «Последние прогоны» в карточке сценария (J2) */
+  --run-strip-failed: #C9675E;
+  --run-strip-blocked:#D3B067;
+
+  /* --- Дефекты (макеты M1–M4) ---------------------------------------------- */
+  --severity-empty:   #D9D9DE;  /* незаполненные столбики значка серьёзности */
+  --jira-ticket:      #5C6B85;  /* ключ задачи Jira в списке дефектов */
+  --run-passed-row:   #F3F8F4;  /* блок «Ожидаемый результат» у дефекта */
+  --run-passed-line:  #CFE2D5;
+
+  /* Вики (макеты N1–N4) */
+  --wiki-tree-bg:       #FCFCFD;  /* фон дерева вики */
+  --wiki-guide:         #E8E8EC;  /* направляющие уровней в дереве */
+  --wiki-info-bg:       #F6F7FD;  /* блок «Инфо» и живой блок TMS */
+  --wiki-info-line:     #DCE0F5;
+  --wiki-warning-bg:    #FDFAF3;  /* блок «Важно» и «Требуют проверки» */
+  --wiki-warning-line:  #EBDDC2;
+  --wiki-block-line:    #E0E2F2;  /* рамка живого блока TMS */
+
+  /* --- Радиусы ---------------------------------------------------------- */
+  --r-chip:   4px;
+  --r-ctrl:   5px;   /* мелкие кнопки, поля внутри строк */
+  --r-md:     6px;   /* кнопки, поля, карточки, панели */
+  --r-pill:   50%;   /* аватары, круглые статусы */
+
+  /* --- Размеры ---------------------------------------------------------- */
+  --h-topbar:      56px;  /* по макетам I1/I2 */
+  --h-btn:         36px;  /* кнопки в панелях */
+  --h-btn-form:    46px;  /* кнопки в формах (логин) */
+  --h-field:       36px;  /* поля в панелях свойств */
+  --h-field-form:  44px;  /* поля в формах */
+  --h-row-tree:    34px;  /* строка дерева */
+  --h-chip:        26px;
+
+  --w-nav:        232px;  /* основной сайдбар приложения */
+  --w-nav-collapsed: 64px; /* он же свёрнутый — одни значки */
+  --w-tree:       clamp(384px, 24vw, 460px);  /* дерево сценариев: 460px на 1920, как в макете J1; уже 384 не влезает легенда */
+  --w-props:      clamp(280px, 17.2vw, 330px); /* панель свойств сценария: 330px на 1920 (J2) */
+  --w-subnav:     219px;  /* меню внутри раздела (профиль) */
+  --w-sidebar:    276px;  /* дерево разделов */
+  --w-aside:      292px;  /* правая панель свойств */
+  --pad-page:      40px;  /* горизонтальные поля контента */
+  --pad-page-y:    36px;
+
+  /* --- Отступы (шаг 4) --------------------------------------------------- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 26px; --sp-7: 32px; --sp-8: 40px;
+
+  /* --- Каркас приложения (макеты I1/I2) ---------------------------------- */
+  --sidebar-bg:        #1C1D22;
+  --sidebar-card-bg:   #2C2C34;
+  --sidebar-fg:        #FFFFFF;
+  --sidebar-fg-muted:  #9A9AA2;
+  --sidebar-marker:    #8C97F0;  /* полоска у активного пункта */
+  --sidebar-nav-fg:    #C6C7CC;  /* пункты меню */
+  --sidebar-nav-icon:  #9A9AA2;
+  --sidebar-raised:    #25262B;  /* переключатель проекта, активный пункт */
+  --sidebar-divider:   #2D2E33;
+
+  --brand:             #3A44A3;  /* индиго: активный пункт меню, ссылки в профиле */
+  --brand-fill:        #4652B8;  /* заливка основных кнопок */
+  --brand-soft:        #ECEEFB;  /* фон активного пункта меню, чип лида */
+  --notice-new:        #D9463B;  /* красная точка «есть новые» на колокольчике (макет P1) */
+  --notice-unread-bg:  #F7F8FE;  /* фон непрочитанного уведомления */
+  --notice-quote-line: #D6DAF5;  /* линия у цитаты в уведомлении, рамка открытого колокольчика */
+
+  /* Скроллбар — один на всю систему (макет O1) */
+  --sb-size:              12px;   /* коридор: не меняется при наведении, контент не прыгает */
+  --sb-thumb:             #C9C9CE;
+  --sb-thumb-hover:       #A3A3AB;
+  --sb-thumb-active:      #74747C;
+  --sb-thumb-min:         40px;
+  --sb-dark-thumb:        rgba(255, 255, 255, .16);  /* тёмный сайдбар */
+  --sb-dark-thumb-hover:  rgba(255, 255, 255, .30);
+  --sb-dark-thumb-active: rgba(255, 255, 255, .45);
+  --avatar-bg:         #DCE1F5;
+  --avatar-fg:         #232B7C;
+
+  /* Плашки проектов: первые три — из макета I1 */
+  --project-indigo:    #5A66C8;
+  --project-teal:      #3B7A72;
+  --project-brown:     #9B7536;
+  --project-violet:    #7A5BC2;
+  --project-rose:      #B4506A;
+  --project-orange:    #C2692F;
+  --project-green:     #4E8A55;
+  --project-slate:     #5E6878;
+}
+
+/* ==========================================================================
+   Базовые правила
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Пока тянут границу панели (ResizeHandle): курсор не мигает над другими элементами, текст не выделяется */
+body.is-resizing,
+body.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+a { color: var(--link); }
+a:hover { color: var(--link-hover); }
+
+/* Ссылка внутри абзаца — подчёркивание тонкой линией, без underline */
+.link-inline {
+  text-decoration: none;
+  border-bottom: 1px solid var(--link-underline);
+}
+
+/* Надпись-рубрика над блоком */
+.eyebrow {
+  font-size: var(--text-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+/* --- Кнопки --------------------------------------------------------------- */
+.btn,
+.btn-primary,
+.btn-danger {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--h-btn);
+  padding: 0 14px;
+  border: 1px solid var(--border-field);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Цвет текста — явно: кнопкой бывает и ссылка <a>, а у a:hover свой цвет */
+.btn:hover { background: var(--bg-muted); color: var(--fg); }
+.btn svg, .btn-primary svg, .btn-danger svg { width: 15px; height: 15px; }
+
+/* Основная кнопка — индиго, как «Редактировать» и «Создать» в макетах I1/I2 */
+.btn-primary {
+  padding: 0 16px;
+  border-color: var(--brand-fill);
+  background: var(--brand-fill);
+  color: var(--fg-on-accent);
+  font-weight: 500;
+}
+.btn-primary:hover { border-color: var(--brand); background: var(--brand); color: var(--fg-on-accent); }
+
+.btn-danger {
+  border-color: var(--st-failed);
+  background: var(--st-failed);
+  color: var(--fg-on-accent);
+  font-weight: 500;
+}
+.btn-danger:hover { filter: brightness(.92); color: var(--fg-on-accent); }
+
+.btn:disabled, .btn-primary:disabled, .btn-danger:disabled { opacity: .55; cursor: default; }
+
+.btn-sm { height: 30px; padding: 0 10px; font-size: var(--text-xs); }
+
+/* --- Поля ----------------------------------------------------------------- */
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--h-field-form);
+  padding: 0 13px;
+  border: 1px solid var(--border-field);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--fg);
+  outline: none;
+}
+.field::placeholder { color: var(--fg-muted); }
+.field:focus { border-color: var(--fg); border-width: 1.5px; padding: 0 12.5px; }
+
+.field-label {
+  font-size: var(--text-sm);
+  color: var(--fg-label);
+}
+
+/* Поле в панелях и модальных окнах — ниже, чем в форме входа */
+.field-compact { height: var(--h-field); font-size: var(--text-ui); }
+.field-compact:focus { padding: 0 12.5px; }
+textarea.field { height: auto; min-height: 84px; padding: 9px 13px; resize: vertical; line-height: var(--leading-ui); }
+textarea.field:focus { padding: 8.5px 12.5px; }
+
+input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* --- Статусы -------------------------------------------------------------- */
+.dot { width: 7px; height: 7px; border-radius: var(--r-pill); display: inline-block; }
+.dot-passed  { background: var(--st-passed); }
+.dot-failed  { background: var(--st-failed); }
+.dot-blocked { background: var(--st-blocked); }
+.dot-idle    { background: var(--st-idle-dot); }
+
+.status-passed  { color: var(--st-passed); }
+.status-failed  { color: var(--st-failed); }
+.status-blocked { color: var(--st-blocked); }
+.status-idle    { color: var(--fg-muted); }
+
+/* Полоса прогресса: сегменты внутри трека, без скруглений у сегментов */
+.progress { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--st-track); }
+
+/* --- Чип (тег) ------------------------------------------------------------ */
+.chip {
+  height: var(--h-chip);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-chip);
+  font-size: var(--text-xs);
+  color: var(--fg-label);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Маленький чип роли, как «Лид проекта» / «Тестировщик» / «Наблюдатель» в макете I1 */
+.chip-sm {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+.chip-brand { border-color: transparent; background: var(--brand-soft); color: var(--brand); }
+.chip-muted { border-color: transparent; background: var(--bg-selected); color: var(--fg-strong-2); }
+
+/* --- Кнопка-иконка (действия в строке) --------------------------------------- */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctrl);
+  background: none;
+  color: var(--fg-icon);
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--bg-selected); color: var(--fg); }
+.icon-btn:disabled { opacity: .35; cursor: default; background: none; color: var(--fg-icon); }
+.icon-btn svg { width: 16px; height: 16px; }
+
+/* --- Квадратная кнопка-иконка с рамкой 34px (фильтры, сортировка, «⋯» в макетах J1/J2) --- */
+.tool-btn {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-field);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--fg-label);
+  cursor: pointer;
+}
+.tool-btn:hover, .tool-btn--on { background: var(--bg-muted); color: var(--fg); }
+.tool-btn svg { width: 16px; height: 16px; }
+
+/* Кнопка-список в панели фильтров: «Исполнитель ▾», «По сроку ▾» (макеты K1, L1); --sm — 32px (K2) */
+.select-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border-field);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--fg-label);
+  cursor: pointer;
+}
+.select-btn:hover, .select-btn--on { background: var(--bg-muted); color: var(--fg); }
+.select-btn svg { width: 14px; height: 14px; color: var(--fg-icon); }
+.select-btn--sm { height: 32px; }
+
+/* Кнопка, которая выглядит как ссылка: «Выбрать все», «Добавить шаг» */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-fill);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.link-btn:hover { color: var(--brand); text-decoration: underline; }
+.link-btn:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.link-btn--danger { color: var(--st-failed); }
+.link-btn svg { width: 14px; height: 14px; }
+
+/* --- Таблица-сетка (строки списка) ---------------------------------------- */
+.row {
+  display: grid;
+  gap: 20px;
+  align-items: center;
+  padding: 15px 8px;
+  border-top: 1px solid var(--border-soft);
+}
+.row-head {
+  font-size: var(--text-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  padding: 12px 8px;
+  border: 0;
+}
+
+/* --- Скроллбар (макет O1): тонкий ползунок без стрелок и дорожки. Ползунок 6px — коридор 12px минус по 3px
+   прозрачной рамки, под курсором 8px. .scroll-auto — ползунок виден, только пока курсор над областью (деревья, списки),
+   .scroll-dark — на тёмном фоне. Chrome, Edge, Safari — ::-webkit-scrollbar; Firefox — scrollbar-color */
+*::-webkit-scrollbar {
+  width: var(--sb-size);
+  height: var(--sb-size);
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+}
+
+*::-webkit-scrollbar-thumb {
+  min-width: var(--sb-thumb-min);
+  min-height: var(--sb-thumb-min);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--sb-thumb);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: var(--sb-thumb-hover);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--sb-thumb-active);
+}
+
+/* Цвет — через переменную области: так Chrome перерисовывает ползунок, когда курсор входит в область и уходит */
+.scroll-auto {
+  --sb-auto-thumb: transparent;
+}
+
+.scroll-auto:hover,
+.scroll-auto:focus-within {
+  --sb-auto-thumb: var(--sb-thumb);
+}
+
+.scroll-auto::-webkit-scrollbar-thumb {
+  background-color: var(--sb-auto-thumb);
+}
+
+.scroll-auto::-webkit-scrollbar-thumb:hover {
+  background-color: var(--sb-thumb-hover);
+}
+
+.scroll-auto::-webkit-scrollbar-thumb:active {
+  background-color: var(--sb-thumb-active);
+}
+
+.scroll-dark::-webkit-scrollbar-thumb,
+.scroll-dark *::-webkit-scrollbar-thumb {
+  background-color: var(--sb-dark-thumb);
+}
+
+.scroll-dark::-webkit-scrollbar-thumb:hover,
+.scroll-dark *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--sb-dark-thumb-hover);
+}
+
+.scroll-dark::-webkit-scrollbar-thumb:active,
+.scroll-dark *::-webkit-scrollbar-thumb:active {
+  background-color: var(--sb-dark-thumb-active);
+}
+
+/* scrollbar-color в Chrome отключает ::-webkit-scrollbar — поэтому только там, где его нет */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-thumb) transparent;
+  }
+
+  .scroll-auto {
+    scrollbar-color: transparent transparent;
+  }
+
+  .scroll-auto:hover {
+    scrollbar-color: var(--sb-thumb) transparent;
+  }
+
+  .scroll-dark,
+  .scroll-dark * {
+    scrollbar-color: var(--sb-dark-thumb) transparent;
+  }
+}

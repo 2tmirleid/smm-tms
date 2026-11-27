@@ -1,0 +1,12 @@
+node_modules
+dist
+upload
+coverage
+test
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+*.log
+.idea
+.vscode
