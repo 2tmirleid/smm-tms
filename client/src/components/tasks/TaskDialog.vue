@@ -5,25 +5,37 @@
     <template v-else>
       <form v-if="editing" id="task-editor" class="task-editor" @submit.prevent="save">
         <label class="task-field">Название
-          <input v-model.trim="form.title" class="field" required maxlength="500" autofocus>
+          <input v-model.trim="form.title" class="field task-title-input" required maxlength="500" autofocus>
         </label>
-        <div class="task-fields">
-          <label v-for="field in selectFields" :key="field.key" class="task-field">{{ field.label }}
-            <select v-model="form[field.key]" class="field">
-              <option v-for="(label, value) in field.options" :key="value" :value="value">{{ label }}</option>
-            </select>
-          </label>
+        <div class="task-detail">
+          <div class="task-main">
+            <label class="task-field task-section">Описание
+              <textarea v-model="form.description" class="field" rows="6" maxlength="20000" placeholder="Поддерживается Markdown"></textarea>
+            </label>
+            <template v-if="!task">
+              <section class="task-section" v-for="section in ['Связанные задачи', 'Вложения', 'Комментарии']" :key="section">
+                <h3>{{ section }}</h3>
+                <p class="task-muted">Доступно после создания задачи</p>
+              </section>
+            </template>
+          </div>
+          <aside class="task-sidebar" aria-label="Свойства задачи">
+            <div class="task-edit-properties">
+              <div v-for="field in selectFields" :key="field.key" class="task-field">
+                <span>{{ field.label }}</span>
+                <SelectField v-model="form[field.key]" :options="field.options" :aria-label="field.label"/>
+              </div>
+            </div>
+            <fieldset class="task-people task-assignees">
+              <legend>Исполнители</legend>
+              <span v-if="!assignable.length" class="task-muted">Нет доступных исполнителей</span>
+              <label v-for="person in assignable" :key="person.id">
+                <input v-model="form.assigneeIds" type="checkbox" :value="person.id">
+                <UserAvatar :user="person" :size="18"/> {{ fullName(person) }}
+              </label>
+            </fieldset>
+          </aside>
         </div>
-        <label class="task-field">Описание
-          <textarea v-model="form.description" class="field" rows="6" maxlength="20000" placeholder="Поддерживается Markdown"></textarea>
-        </label>
-        <fieldset class="task-people">
-          <legend>Исполнители</legend>
-          <span v-if="!assignable.length" class="task-muted">Нет доступных исполнителей</span>
-          <label v-for="person in assignable" :key="person.id">
-            <input v-model="form.assigneeIds" type="checkbox" :value="person.id"> {{ fullName(person) }}
-          </label>
-        </fieldset>
       </form>
       <template v-if="task && !editing">
         <h2 class="task-title">{{ task.title }}</h2>
@@ -47,12 +59,8 @@
               </ul>
               <p v-else class="task-muted">Связей пока нет</p>
               <form v-if="canEdit && linkOptions.length" class="task-link-form" @submit.prevent="changeLink(linkNumber, true)">
-                <select v-model="linkNumber" class="field" aria-label="Связать с задачей">
-                  <option :value="null">Выберите задачу</option>
-                  <option v-for="option in linkOptions" :key="option.number" :value="option.number">
-                    {{ taskCode(projectKey, option.number) }} · {{ option.title }}
-                  </option>
-                </select>
+                <SelectField v-model="linkNumber" class="task-link-select" :options="linkChoices"
+                             placeholder="Выберите задачу" aria-label="Связать с задачей"/>
                 <button type="submit" class="btn" :disabled="busy || linkNumber === null">Связать</button>
               </form>
             </section>
@@ -76,7 +84,10 @@
             </dl>
             <section class="task-assignees">
               <h3>Исполнители</h3>
-              <p>{{ task.assignees.length ? task.assignees.map(fullName).join(', ') : 'Без исполнителя' }}</p>
+              <ul v-if="task.assignees.length" class="task-assignee-list">
+                <li v-for="person in task.assignees" :key="person.id"><UserAvatar :user="person" :size="20"/> {{ fullName(person) }}</li>
+              </ul>
+              <p v-else class="task-muted">Без исполнителя</p>
             </section>
           </aside>
         </div>
@@ -105,16 +116,19 @@ import {TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES, taskCode} from "@/utils/task
 import AttachmentList from "@/components/AttachmentList.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import CommentThread from "@/components/CommentThread.vue";
+import {optionsOf} from "@/utils/options";
+import SelectField from "@/components/SelectField.vue";
+import UserAvatar from "@/components/UserAvatar.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 
 const SELECT_FIELDS = [
-  { key: 'status', label: 'Статус', options: TASK_STATUSES },
-  { key: 'type', label: 'Тип', options: TASK_TYPES },
-  { key: 'priority', label: 'Приоритет', options: TASK_PRIORITIES },
+  { key: 'status', label: 'Статус', options: optionsOf(TASK_STATUSES) },
+  { key: 'type', label: 'Тип', options: optionsOf(TASK_TYPES) },
+  { key: 'priority', label: 'Приоритет', options: optionsOf(TASK_PRIORITIES) },
 ]
 
 export default {
-  components: {AttachmentList, BaseModal, CommentThread, MarkdownText},
+  components: {AttachmentList, BaseModal, CommentThread, MarkdownText, SelectField, UserAvatar},
   emits: ['close', 'saved'],
   props: {
     projectKey: { type: String, required: true },
@@ -128,7 +142,7 @@ export default {
   data() {
     return {
       task: null, editing: this.number === null, busy: false, loadError: null, actionError: null, linkNumber: null,
-      form: { title: '', status: 'open', type: 'task', priority: 'low', description: '', assigneeIds: [] },
+      form: { title: '', status: null, type: null, priority: null, description: '', assigneeIds: [] },
       selectFields: SELECT_FIELDS, statuses: TASK_STATUSES, types: TASK_TYPES, priorities: TASK_PRIORITIES,
     }
   },
@@ -138,6 +152,9 @@ export default {
     },
     assignable() {
       return this.members.filter(({ user }) => user.active).map(({ user }) => user)
+    },
+    linkChoices() {
+      return this.linkOptions.map(({ number, title }) => ({ value: number, label: `${taskCode(this.projectKey, number)} · ${title}` }))
     },
     linkOptions() {
       const linked = new Set(this.task?.links.map(({ number }) => number))
@@ -171,6 +188,9 @@ export default {
       if (this.busy || !this.form.title) return
       await this.request(async () => {
         const fields = { ...this.form }
+        for (const { key } of this.selectFields) {
+          if (fields[key] === null) delete fields[key]
+        }
         if (this.task) {
           const selected = new Set(fields.assigneeIds)
           const allowed = new Set(this.assignable.map(({ id }) => id))
@@ -227,7 +247,7 @@ export default {
 .task-links li, .task-link-form { display: flex; align-items: center; gap: 12px; }
 .task-links li { justify-content: space-between; margin-bottom: 6px; }
 .task-links a { overflow-wrap: anywhere; }
-.task-link-form select { min-width: 0; flex: 1; }
+.task-link-select { min-width: 0; flex: 1; }
 .task-error { color: var(--run-failed-fg); }
 @media (max-width: 540px) {
   .task-fields, .task-properties { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -249,4 +269,11 @@ export default {
   .task-sidebar { grid-row: 1; }
   .task-sidebar .task-properties { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.task-editor .task-detail { margin-top: 0; }
+.task-edit-properties { display: grid; gap: 12px; }
+.task-title-input { font-size: 19px; font-weight: 600; }
+.task-sidebar .task-people { display: grid; border: 0; border-top: 1px solid var(--border); padding-inline: 0; }
+.task-assignee-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.task-assignee-list li { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 </style>

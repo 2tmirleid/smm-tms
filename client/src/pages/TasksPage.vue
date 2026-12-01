@@ -19,14 +19,8 @@
       <p v-if="actionError" role="alert" class="tasks-error">{{ actionError }}</p>
       <div class="tasks-filters" role="search" aria-label="Фильтры задач">
         <SearchInput v-model="query" placeholder="Поиск по номеру или названию" small/>
-        <select v-model="typeFilter" class="field field-compact" aria-label="Тип задачи">
-          <option value="">Все типы</option>
-          <option v-for="(label, value) in types" :key="value" :value="value">{{ label }}</option>
-        </select>
-        <select v-model="priorityFilter" class="field field-compact" aria-label="Приоритет задачи">
-          <option value="">Все приоритеты</option>
-          <option v-for="(label, value) in priorities" :key="value" :value="value">{{ label }}</option>
-        </select>
+        <SelectField v-model="typeFilter" class="tasks-filter-select" :options="typeFilterOptions" aria-label="Тип задачи"/>
+        <SelectField v-model="priorityFilter" class="tasks-filter-select" :options="priorityFilterOptions" aria-label="Приоритет задачи"/>
         <button v-if="hasFilters" type="button" class="link-btn" @click="clearFilters">Сбросить</button>
       </div>
       <p v-if="hasFilters && !visibleTasks.length" class="tasks-muted" role="status">Задачи не найдены.</p>
@@ -92,6 +86,8 @@ import {readStored, writeStored} from "@/utils/storage";
 import {TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES, taskCode} from "@/utils/tasks";
 import {fullName} from "@/utils/user";
 import PlusIcon from "@/components/Icons/PlusIcon.vue";
+import {optionsOf} from "@/utils/options";
+import SelectField from "@/components/SelectField.vue";
 import SearchInput from "@/components/SearchInput.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import TaskDialog from "@/components/tasks/TaskDialog.vue";
@@ -102,7 +98,7 @@ const storedView = (key) => readStored(viewKey(key)) === 'list' ? 'list' : 'boar
 
 export default {
   name: 'TasksPage',
-  components: {PlusIcon, SearchInput, TaskDialog, UserAvatar},
+  components: {PlusIcon, SearchInput, SelectField, TaskDialog, UserAvatar},
   mixins: [projectPage],
   projectSection: 'tasks',
   props: { number: { type: Number, default: null } },
@@ -114,6 +110,8 @@ export default {
     }
   },
   computed: {
+    priorityFilterOptions() { return [{ value: '', label: 'Все приоритеты' }, ...optionsOf(this.priorities)] },
+    typeFilterOptions() { return [{ value: '', label: 'Все типы' }, ...optionsOf(this.types)] },
     canEdit() { return canComment(this.user, this.project) },
     canModerate() { return canModerateProjectComments(this.user, this.project) },
     hasFilters() {
@@ -271,7 +269,7 @@ export default {
 .tasks-toggle [aria-pressed='true'] { background: #e8efed; color: #224c44; box-shadow: none; }
 .tasks-filters { flex-wrap: wrap; margin-bottom: 20px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .tasks-filters :deep(.search) { flex: 1 1 230px; }
-.tasks-filters select { width: auto; min-width: 130px; }
+.tasks-filter-select { width: 160px; max-width: 100%; }
 .tasks-lane { background: #eff2f4; border-color: #e5e9ec; }
 .tasks-lane--target { background: #e4efec; border-color: #578277; }
 .tasks-card { box-shadow: 0 1px 2px #172a3a12; }
