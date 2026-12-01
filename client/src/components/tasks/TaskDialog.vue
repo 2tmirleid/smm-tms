@@ -26,14 +26,20 @@
                 <SelectField v-model="form[field.key]" :options="field.options" :aria-label="field.label"/>
               </div>
             </div>
-            <fieldset class="task-people task-assignees">
-              <legend>Исполнители</legend>
-              <span v-if="!assignable.length" class="task-muted">Нет доступных исполнителей</span>
-              <label v-for="person in assignable" :key="person.id">
-                <input v-model="form.assigneeIds" type="checkbox" :value="person.id">
-                <UserAvatar :user="person" :size="18"/> {{ fullName(person) }}
-              </label>
-            </fieldset>
+            <section class="task-assignees">
+              <h3>Исполнители</h3>
+              <SelectField :model-value="null" :options="assigneeOptions" :disabled="!assigneeOptions.length"
+                           :placeholder="assigneeOptions.length ? 'Добавить исполнителя' : 'Нет доступных исполнителей'"
+                           aria-label="Добавить исполнителя" @update:model-value="form.assigneeIds.push($event)"/>
+              <ul v-if="selectedAssignees.length" class="task-assignee-list task-assignee-list--editable">
+                <li v-for="person in selectedAssignees" :key="person.id">
+                  <UserAvatar :user="person" :size="20"/>
+                  <span class="task-person-name" :title="fullName(person)">{{ fullName(person) }}</span>
+                  <button type="button" class="task-person-remove" :aria-label="`Убрать исполнителя: ${fullName(person)}`"
+                          @click="form.assigneeIds = form.assigneeIds.filter((id) => id !== person.id)"><XIcon/></button>
+                </li>
+              </ul>
+            </section>
           </aside>
         </div>
       </form>
@@ -85,7 +91,9 @@
             <section class="task-assignees">
               <h3>Исполнители</h3>
               <ul v-if="task.assignees.length" class="task-assignee-list">
-                <li v-for="person in task.assignees" :key="person.id"><UserAvatar :user="person" :size="20"/> {{ fullName(person) }}</li>
+                <li v-for="person in task.assignees" :key="person.id"><UserAvatar :user="person" :size="20"/>
+                  <span class="task-person-name" :title="fullName(person)">{{ fullName(person) }}</span>
+                </li>
               </ul>
               <p v-else class="task-muted">Без исполнителя</p>
             </section>
@@ -118,6 +126,7 @@ import BaseModal from "@/components/BaseModal.vue";
 import CommentThread from "@/components/CommentThread.vue";
 import {optionsOf} from "@/utils/options";
 import SelectField from "@/components/SelectField.vue";
+import XIcon from "@/components/Icons/XIcon.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 
@@ -128,7 +137,7 @@ const SELECT_FIELDS = [
 ]
 
 export default {
-  components: {AttachmentList, BaseModal, CommentThread, MarkdownText, SelectField, UserAvatar},
+  components: {AttachmentList, BaseModal, CommentThread, MarkdownText, SelectField, UserAvatar, XIcon},
   emits: ['close', 'saved'],
   props: {
     projectKey: { type: String, required: true },
@@ -152,6 +161,13 @@ export default {
     },
     assignable() {
       return this.members.filter(({ user }) => user.active).map(({ user }) => user)
+    },
+    assigneeOptions() {
+      return this.assignable.filter(({ id }) => !this.form.assigneeIds.includes(id))
+        .map((user) => ({ value: user.id, label: fullName(user), user }))
+    },
+    selectedAssignees() {
+      return this.assignable.filter(({ id }) => this.form.assigneeIds.includes(id))
     },
     linkChoices() {
       return this.linkOptions.map(({ number, title }) => ({ value: number, label: `${taskCode(this.projectKey, number)} · ${title}` }))
@@ -238,8 +254,6 @@ export default {
 .task-title { margin: 0; overflow-wrap: anywhere; }
 .task-field :is(input, select, textarea) { width: 100%; }
 .task-field textarea { resize: vertical; }
-.task-people { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
-.task-people label { display: flex; align-items: center; gap: 5px; }
 .task-section { margin-top: 18px; }
 .task-section h3 { margin: 0 0 8px; font-size: 15px; }
 .task-section p { margin: 0; }
@@ -273,7 +287,12 @@ export default {
 .task-editor .task-detail { margin-top: 0; }
 .task-edit-properties { display: grid; gap: 12px; }
 .task-title-input { font-size: 19px; font-weight: 600; }
-.task-sidebar .task-people { display: grid; border: 0; border-top: 1px solid var(--border); padding-inline: 0; }
 .task-assignee-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.task-assignee-list li { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.task-assignee-list--editable { margin-top: 8px; }
+.task-assignee-list li { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 24px; }
+.task-assignee-list li > :first-child { flex: 0 0 auto; }
+.task-person-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-person-remove { display: grid; place-items: center; padding: 3px; border: 0; border-radius: 4px; background: transparent; color: var(--fg-muted); cursor: pointer; }
+.task-person-remove:hover { background: var(--bg-selected); color: var(--fg); }
+.task-person-remove svg { width: 14px; height: 14px; }
 </style>
