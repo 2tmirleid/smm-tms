@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :title="number ? taskCode(projectKey, number) : 'Новая задача'" :width="760" @close="close">
+  <BaseModal :title="number ? taskCode(projectKey, number) : 'Новая задача'" :width="940" @close="close">
     <p v-if="loadError" role="alert">{{ loadError }}</p>
     <p v-else-if="number && !task" role="status">Загружаем…</p>
     <template v-else>
@@ -27,53 +27,59 @@
       </form>
       <template v-if="task && !editing">
         <h2 class="task-title">{{ task.title }}</h2>
-        <dl class="task-properties">
-          <div><dt>Статус</dt><dd>{{ statuses[task.status] }}</dd></div>
-          <div><dt>Тип</dt><dd>{{ types[task.type] }}</dd></div>
-          <div><dt>Приоритет</dt><dd>{{ priorities[task.priority] }}</dd></div>
-          <div><dt>Автор</dt><dd>{{ task.author ? fullName(task.author) : '—' }}</dd></div>
-          <div><dt>Создано</dt><dd>{{ dateTimeShort(task.createdAt) }}</dd></div>
-          <div><dt>Обновлено</dt><dd>{{ dateTimeShort(task.updatedAt) }}</dd></div>
-        </dl>
-        <section class="task-section">
-          <h3>Исполнители</h3>
-          <p>{{ task.assignees.length ? task.assignees.map(fullName).join(', ') : 'Без исполнителя' }}</p>
-        </section>
-        <section class="task-section">
-          <h3>Описание</h3>
-          <MarkdownText v-if="task.description" :text="task.description"/>
-          <p v-else class="task-muted">Описание не добавлено</p>
-        </section>
-        <section class="task-section">
-          <h3>Связанные задачи</h3>
-          <ul v-if="task.links.length" class="task-links">
-            <li v-for="link in task.links" :key="link.number">
-              <RouterLink :to="{ name: 'tasks', params: { key: projectKey, task: link.number } }">
-                {{ taskCode(projectKey, link.number) }} · {{ link.title }}
-              </RouterLink>
-              <button v-if="canEdit" type="button" class="link-btn" :disabled="busy"
-                      :aria-label="`Убрать связь с ${taskCode(projectKey, link.number)}`" @click="changeLink(link.number, false)">Убрать связь</button>
-            </li>
-          </ul>
-          <p v-else class="task-muted">Связей пока нет</p>
-          <form v-if="canEdit && linkOptions.length" class="task-link-form" @submit.prevent="changeLink(linkNumber, true)">
-            <select v-model="linkNumber" class="field" aria-label="Связать с задачей">
-              <option :value="null">Выберите задачу</option>
-              <option v-for="option in linkOptions" :key="option.number" :value="option.number">
-                {{ taskCode(projectKey, option.number) }} · {{ option.title }}
-              </option>
-            </select>
-            <button type="submit" class="btn" :disabled="busy || linkNumber === null">Связать</button>
-          </form>
-        </section>
-        <section class="task-section">
-          <h3>Вложения</h3>
-          <AttachmentList :api="resources.attachments" :can-edit="canEdit" tiles/>
-        </section>
-        <section class="task-section">
-          <h3>Комментарии</h3>
-          <CommentThread :api="resources.comments" :me="user" :can-comment="canEdit" :can-moderate="canModerate"/>
-        </section>
+        <div class="task-detail">
+          <div class="task-main">
+            <section class="task-section">
+              <h3>Описание</h3>
+              <MarkdownText v-if="task.description" :text="task.description"/>
+              <p v-else class="task-muted">Описание не добавлено</p>
+            </section>
+            <section class="task-section">
+              <h3>Связанные задачи</h3>
+              <ul v-if="task.links.length" class="task-links">
+                <li v-for="link in task.links" :key="link.number">
+                  <RouterLink :to="{ name: 'tasks', params: { key: projectKey, task: link.number } }">
+                    {{ taskCode(projectKey, link.number) }} · {{ link.title }}
+                  </RouterLink>
+                  <button v-if="canEdit" type="button" class="link-btn" :disabled="busy"
+                          :aria-label="`Убрать связь с ${taskCode(projectKey, link.number)}`" @click="changeLink(link.number, false)">Убрать связь</button>
+                </li>
+              </ul>
+              <p v-else class="task-muted">Связей пока нет</p>
+              <form v-if="canEdit && linkOptions.length" class="task-link-form" @submit.prevent="changeLink(linkNumber, true)">
+                <select v-model="linkNumber" class="field" aria-label="Связать с задачей">
+                  <option :value="null">Выберите задачу</option>
+                  <option v-for="option in linkOptions" :key="option.number" :value="option.number">
+                    {{ taskCode(projectKey, option.number) }} · {{ option.title }}
+                  </option>
+                </select>
+                <button type="submit" class="btn" :disabled="busy || linkNumber === null">Связать</button>
+              </form>
+            </section>
+            <section class="task-section">
+              <h3>Вложения</h3>
+              <AttachmentList :api="resources.attachments" :can-edit="canEdit" tiles/>
+            </section>
+            <section class="task-section">
+              <h3>Комментарии</h3>
+              <CommentThread :api="resources.comments" :me="user" :can-comment="canEdit" :can-moderate="canModerate"/>
+            </section>
+          </div>
+          <aside class="task-sidebar" aria-label="Свойства задачи">
+            <dl class="task-properties">
+              <div><dt>Статус</dt><dd>{{ statuses[task.status] }}</dd></div>
+              <div><dt>Тип</dt><dd>{{ types[task.type] }}</dd></div>
+              <div><dt>Приоритет</dt><dd>{{ priorities[task.priority] }}</dd></div>
+              <div><dt>Автор</dt><dd>{{ task.author ? fullName(task.author) : '—' }}</dd></div>
+              <div><dt>Создано</dt><dd>{{ dateTimeShort(task.createdAt) }}</dd></div>
+              <div><dt>Обновлено</dt><dd>{{ dateTimeShort(task.updatedAt) }}</dd></div>
+            </dl>
+            <section class="task-assignees">
+              <h3>Исполнители</h3>
+              <p>{{ task.assignees.length ? task.assignees.map(fullName).join(', ') : 'Без исполнителя' }}</p>
+            </section>
+          </aside>
+        </div>
       </template>
       <p v-if="actionError" class="task-error" role="alert">{{ actionError }}</p>
     </template>
@@ -225,5 +231,22 @@ export default {
 .task-error { color: var(--run-failed-fg); }
 @media (max-width: 540px) {
   .task-fields, .task-properties { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.task-title { font-size: clamp(20px, 3vw, 28px); letter-spacing: -.025em; }
+.task-detail { display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 24px; align-items: start; margin-top: 16px; }
+.task-main { min-width: 0; }
+.task-sidebar { background: var(--bg-muted); border: 1px solid var(--border); border-radius: 9px; padding: 14px; }
+.task-sidebar .task-properties { grid-template-columns: 1fr; gap: 10px; margin: 0; }
+.task-properties dd { font-weight: 600; }
+.task-assignees { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.task-assignees :is(h3, p) { margin: 0; font-size: 14px; }
+.task-assignees h3 { margin-bottom: 5px; color: var(--fg-secondary); }
+.task-main .task-section { margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--border-soft); }
+.task-main .task-section:last-child { padding-bottom: 0; margin-bottom: 0; border: 0; }
+@media (max-width: 650px) {
+  .task-detail { grid-template-columns: 1fr; gap: 16px; }
+  .task-sidebar { grid-row: 1; }
+  .task-sidebar .task-properties { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

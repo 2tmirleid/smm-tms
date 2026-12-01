@@ -1,7 +1,7 @@
 <template>
   <section class="tasks-page">
     <header class="tasks-header">
-      <h1>Задачи</h1>
+      <div class="tasks-heading"><h1>Задачи</h1><span v-if="project" class="tasks-total">{{ tasks.length }}</span></div>
       <div class="tasks-actions">
         <div class="tasks-toggle" role="group" aria-label="Вид задач">
           <button v-for="(label, value) in views" :key="value" type="button" class="btn"
@@ -17,7 +17,20 @@
     <p v-else-if="!project" role="status" class="tasks-muted">Загружаем…</p>
     <template v-else>
       <p v-if="actionError" role="alert" class="tasks-error">{{ actionError }}</p>
-      <div v-if="view === 'board'" class="tasks-board">
+      <div class="tasks-filters" role="search" aria-label="Фильтры задач">
+        <SearchInput v-model="query" placeholder="Поиск по номеру или названию" small/>
+        <select v-model="typeFilter" class="field field-compact" aria-label="Тип задачи">
+          <option value="">Все типы</option>
+          <option v-for="(label, value) in types" :key="value" :value="value">{{ label }}</option>
+        </select>
+        <select v-model="priorityFilter" class="field field-compact" aria-label="Приоритет задачи">
+          <option value="">Все приоритеты</option>
+          <option v-for="(label, value) in priorities" :key="value" :value="value">{{ label }}</option>
+        </select>
+        <button v-if="hasFilters" type="button" class="link-btn" @click="clearFilters">Сбросить</button>
+      </div>
+      <p v-if="hasFilters && !visibleTasks.length" class="tasks-muted" role="status">Задачи не найдены.</p>
+      <div v-else-if="view === 'board'" class="tasks-board">
         <section v-for="lane in lanes" :key="lane.status" class="tasks-lane"
                  :class="{ 'tasks-lane--target': target === lane.status }"
                  @dragover="dragOver($event, lane.status)" @dragleave="dragLeave($event, lane.status)" @drop="drop($event, lane.status)">
@@ -28,7 +41,7 @@
           <p v-if="!lane.tasks.length" class="tasks-muted tasks-lane-empty">Нет задач</p>
           <RouterLink v-for="task in lane.tasks" :key="task.number" :to="taskRoute(task.number)"
                       class="tasks-card" :draggable="canEdit && !moving" @dragstart="startDrag($event, task)" @dragend="endDrag">
-            <span class="tasks-card-top"><span>{{ taskCode(projectKey, task.number) }}</span><span>{{ types[task.type] }}</span></span>
+            <span class="tasks-card-top"><span class="task-key">{{ taskCode(projectKey, task.number) }}</span><span class="task-kind" :data-type="task.type">{{ types[task.type] }}</span></span>
             <strong>{{ task.title }}</strong>
             <span class="tasks-card-foot">
               <span class="task-priority" :data-priority="task.priority">{{ priorities[task.priority] }}</span>
@@ -48,7 +61,7 @@
                 <th scope="col">Исполнители</th><th scope="col">Обновлено</th></tr>
           </thead>
           <tbody>
-            <tr v-for="task in tasks" :key="task.number">
+            <tr v-for="task in visibleTasks" :key="task.number">
               <td><RouterLink :to="taskRoute(task.number)" class="tasks-list-link">
                 <span class="tasks-muted">{{ taskCode(projectKey, task.number) }}</span> {{ task.title }}
               </RouterLink></td>
@@ -79,6 +92,7 @@ import {readStored, writeStored} from "@/utils/storage";
 import {TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES, taskCode} from "@/utils/tasks";
 import {fullName} from "@/utils/user";
 import PlusIcon from "@/components/Icons/PlusIcon.vue";
+import SearchInput from "@/components/SearchInput.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import TaskDialog from "@/components/tasks/TaskDialog.vue";
 
@@ -88,12 +102,13 @@ const storedView = (key) => readStored(viewKey(key)) === 'list' ? 'list' : 'boar
 
 export default {
   name: 'TasksPage',
-  components: {PlusIcon, TaskDialog, UserAvatar},
+  components: {PlusIcon, SearchInput, TaskDialog, UserAvatar},
   mixins: [projectPage],
   projectSection: 'tasks',
   props: { number: { type: Number, default: null } },
   data() {
     return {
+      query: '', typeFilter: '', priorityFilter: '',
       tasks: [], creating: false, view: storedView(this.projectKey), moving: null, dragging: null, target: null, actionError: null,
       views: VIEWS, statuses: TASK_STATUSES, types: TASK_TYPES, priorities: TASK_PRIORITIES,
     }
@@ -101,9 +116,20 @@ export default {
   computed: {
     canEdit() { return canComment(this.user, this.project) },
     canModerate() { return canModerateProjectComments(this.user, this.project) },
+    hasFilters() {
+      return Boolean(this.query.trim() || this.typeFilter || this.priorityFilter)
+    },
+    visibleTasks() {
+      const query = this.query.trim().toLowerCase()
+      return this.tasks.filter((task) =>
+        (!this.typeFilter || task.type === this.typeFilter)
+        && (!this.priorityFilter || task.priority === this.priorityFilter)
+        && (!query || String(task.number) === query || taskCode(this.projectKey, task.number).toLowerCase().includes(query)
+          || task.title.toLowerCase().includes(query)))
+    },
     lanes() {
       return Object.entries(TASK_STATUSES).map(([status, title]) => ({
-        status, title, tasks: this.tasks.filter((task) => task.status === status),
+        status, title, tasks: this.visibleTasks.filter((task) => task.status === status),
       }))
     },
   },
@@ -112,7 +138,13 @@ export default {
   },
   methods: {
     dateTimeShort, taskCode,
+    clearFilters() {
+      this.query = ''
+      this.typeFilter = ''
+      this.priorityFilter = ''
+    },
     async loadSection(key) {
+      this.clearFilters()
       this.view = storedView(key)
       this.tasks = []
       this.creating = false
@@ -203,7 +235,7 @@ export default {
 .tasks-lane-head { padding: 3px 4px 10px; }
 .tasks-lane-head h2 { margin: 0; font-size: 14px; gap: 8px; }
 .tasks-lane-empty { margin: 14px 4px; font-size: 13px; }
-.tasks-card { background: var(--bg-surface, var(--bg-page, white)); color: var(--fg-strong-2); border: 1px solid var(--line, #dce0e5);
+.tasks-card { background: var(--bg); color: var(--fg-strong-2); border: 1px solid var(--border);
   border-radius: 8px; padding: 11px; display: grid; gap: 8px; text-decoration: none; margin-bottom: 8px; }
 .tasks-card:hover { border-color: currentColor; }
 .tasks-card[draggable='true'] { cursor: grab; }
@@ -222,11 +254,37 @@ export default {
 .tasks-status { gap: 6px; white-space: nowrap; }
 .tasks-list { overflow-x: auto; }
 .tasks-list table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
-.tasks-list :is(th, td) { padding: 12px; border-bottom: 1px solid var(--line, #dce0e5); }
+.tasks-list :is(th, td) { padding: 12px; border-bottom: 1px solid var(--border); }
 .tasks-list th { white-space: nowrap; background: var(--bg-muted); }
 .tasks-list td { min-width: 105px; }
 .tasks-list td:first-child { min-width: 240px; }
 .tasks-list-link { display: inline-flex; gap: 8px; color: var(--fg-strong-2); text-decoration: none; }
 .tasks-list-link:hover { text-decoration: underline; }
 @media (max-width: 560px) { .tasks-page { padding: 14px; } }
+
+.tasks-page { background: var(--bg-muted); }
+.tasks-header { margin-bottom: 14px; }
+.tasks-heading, .tasks-filters { display: flex; align-items: center; gap: 10px; }
+.tasks-total { padding: 2px 8px; border-radius: 6px; background: var(--bg-selected); color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
+.tasks-toggle { border: 1px solid var(--border); border-radius: 8px; padding: 3px; background: var(--bg); }
+.tasks-toggle .btn { border: 0; min-height: 28px; }
+.tasks-toggle [aria-pressed='true'] { background: #e8efed; color: #224c44; box-shadow: none; }
+.tasks-filters { flex-wrap: wrap; margin-bottom: 20px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.tasks-filters :deep(.search) { flex: 1 1 230px; }
+.tasks-filters select { width: auto; min-width: 130px; }
+.tasks-lane { background: #eff2f4; border-color: #e5e9ec; }
+.tasks-lane--target { background: #e4efec; border-color: #578277; }
+.tasks-card { box-shadow: 0 1px 2px #172a3a12; }
+.tasks-card:hover { border-color: #648e85; }
+.tasks-card strong { font-size: 14px; font-weight: 600; }
+.task-key { font-family: var(--font-mono); color: var(--link); }
+.task-kind { padding: 2px 6px; border-radius: 4px; background: #edf2f5; color: #3c5264; }
+.task-kind[data-type='bug'] { background: #f9eeeb; color: #813e35; }
+.task-priority { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--bg-selected); }
+.task-priority[data-priority='important'] { background: #f7efdc; color: #725312; }
+.task-priority[data-priority='critical'] { background: #fae9e6; color: #8c3730; }
+.tasks-list { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.tasks-list th { background: var(--bg-head); color: var(--fg-secondary); font-size: 13px; font-weight: 600; }
+.tasks-list tbody tr:hover { background: var(--bg-muted); }
+.tasks-list tbody tr:last-child td { border-bottom: 0; }
 </style>
