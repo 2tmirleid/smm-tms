@@ -20,11 +20,16 @@
       <div class="tasks-filters" role="search" aria-label="Фильтры задач">
         <SearchInput v-model="query" placeholder="Поиск по номеру или названию" small/>
         <SelectField v-model="typeFilter" class="tasks-filter-select" :options="typeFilterOptions" aria-label="Тип задачи"/>
-        <SelectField v-model="priorityFilter" class="tasks-filter-select" :options="priorityFilterOptions" aria-label="Приоритет задачи"/>
+        <template v-if="view === 'board'">
+          <SelectField v-model="priorityFilter" class="tasks-filter-select" :options="priorityFilterOptions" aria-label="Приоритет задачи"/>
+          <SelectField v-model="assigneeFilter" class="tasks-filter-select" :options="assigneeFilterOptions" aria-label="Исполнитель"/>
+          <SelectField v-model="statusFilter" class="tasks-filter-select" :options="statusFilterOptions" aria-label="Статус задачи"/>
+        </template>
+        <SelectField v-else v-model="sortBy" class="tasks-filter-select" :options="sortOptions" aria-label="Сортировка задач"/>
         <button v-if="hasFilters" type="button" class="link-btn" @click="clearFilters">Сбросить</button>
       </div>
       <p v-if="hasFilters && !visibleTasks.length" class="tasks-muted" role="status">Задачи не найдены.</p>
-      <div v-else-if="view === 'board'" class="tasks-board">
+      <div v-else-if="view === 'board'" class="tasks-board" :class="{ 'tasks-board--single': statusFilter }">
         <section v-for="lane in lanes" :key="lane.status" class="tasks-lane"
                  :class="{ 'tasks-lane--target': target === lane.status }"
                  @dragover="dragOver($event, lane.status)" @dragleave="dragLeave($event, lane.status)" @drop="drop($event, lane.status)">
@@ -55,7 +60,7 @@
                 <th scope="col">Исполнители</th><th scope="col">Обновлено</th></tr>
           </thead>
           <tbody>
-            <tr v-for="task in visibleTasks" :key="task.number">
+            <tr v-for="task in sortedTasks" :key="task.number">
               <td><RouterLink :to="taskRoute(task.number)" class="tasks-list-link">
                 <span class="tasks-muted">{{ taskCode(projectKey, task.number) }}</span> {{ task.title }}
               </RouterLink></td>
@@ -92,6 +97,12 @@ import SearchInput from "@/components/SearchInput.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import TaskDialog from "@/components/tasks/TaskDialog.vue";
 
+const PRIORITY_ORDER = ['critical', 'important', 'low']
+const STATUS_ORDER = Object.keys(TASK_STATUSES)
+const names = new Intl.Collator('ru', { sensitivity: 'base' })
+const SORT_OPTIONS = optionsOf({ newest: 'По номеру ↓', priority: 'По приоритету', assignee: 'По исполнителю', status: 'По статусу' })
+const firstAssignee = (task) => task.assignees.map(fullName).sort(names.compare)[0]
+
 const VIEWS = { board: 'Канбан', list: 'Список' }
 const viewKey = (key) => `tms:tasks-view:${key}`
 const storedView = (key) => readStored(viewKey(key)) === 'list' ? 'list' : 'board'
@@ -104,29 +115,49 @@ export default {
   props: { number: { type: Number, default: null } },
   data() {
     return {
-      query: '', typeFilter: '', priorityFilter: '',
+      query: '', typeFilter: '', priorityFilter: '', assigneeFilter: '', statusFilter: '', sortBy: 'newest',
       tasks: [], creating: false, view: storedView(this.projectKey), moving: null, dragging: null, target: null, actionError: null,
-      views: VIEWS, statuses: TASK_STATUSES, types: TASK_TYPES, priorities: TASK_PRIORITIES,
+      views: VIEWS, sortOptions: SORT_OPTIONS, statuses: TASK_STATUSES, types: TASK_TYPES, priorities: TASK_PRIORITIES,
     }
   },
   computed: {
     priorityFilterOptions() { return [{ value: '', label: 'Все приоритеты' }, ...optionsOf(this.priorities)] },
+    statusFilterOptions() { return [{ value: '', label: 'Все статусы' }, ...optionsOf(this.statuses)] },
+    assigneeFilterOptions() {
+      const people = new Map(this.tasks.flatMap((task) => task.assignees).map((person) => [person.id, person]))
+      const options = [...people.values()].map((user) => ({ value: user.id, label: fullName(user), user }))
+        .sort((a, b) => names.compare(a.label, b.label))
+      return [{ value: '', label: 'Все исполнители' }, { value: 'unassigned', label: 'Без исполнителя' }, ...options]
+    },
     typeFilterOptions() { return [{ value: '', label: 'Все типы' }, ...optionsOf(this.types)] },
     canEdit() { return canComment(this.user, this.project) },
     canModerate() { return canModerateProjectComments(this.user, this.project) },
     hasFilters() {
-      return Boolean(this.query.trim() || this.typeFilter || this.priorityFilter)
+      return Boolean(this.query.trim() || this.typeFilter
+        || (this.view === 'board' && (this.priorityFilter || this.assigneeFilter || this.statusFilter)))
     },
     visibleTasks() {
       const query = this.query.trim().toLowerCase()
       return this.tasks.filter((task) =>
         (!this.typeFilter || task.type === this.typeFilter)
-        && (!this.priorityFilter || task.priority === this.priorityFilter)
+        && (this.view !== 'board' || this.matchesBoardFilters(task))
         && (!query || String(task.number) === query || taskCode(this.projectKey, task.number).toLowerCase().includes(query)
           || task.title.toLowerCase().includes(query)))
     },
+    sortedTasks() {
+      const compare = {
+        priority: (a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority),
+        status: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+        assignee: (a, b) => {
+          const left = firstAssignee(a)
+          const right = firstAssignee(b)
+          return Number(!left) - Number(!right) || names.compare(left ?? '', right ?? '')
+        },
+      }[this.sortBy]
+      return [...this.visibleTasks].sort((a, b) => (compare?.(a, b) || 0) || b.number - a.number)
+    },
     lanes() {
-      return Object.entries(TASK_STATUSES).map(([status, title]) => ({
+      return Object.entries(TASK_STATUSES).filter(([status]) => !this.statusFilter || status === this.statusFilter).map(([status, title]) => ({
         status, title, tasks: this.visibleTasks.filter((task) => task.status === status),
       }))
     },
@@ -136,13 +167,27 @@ export default {
   },
   methods: {
     dateTimeShort, taskCode,
+    matchesBoardFilters(task) {
+      const matchesAssignee = this.assigneeFilter === 'unassigned'
+        ? task.assignees.length === 0
+        : !this.assigneeFilter || task.assignees.some(({ id }) => id === this.assigneeFilter)
+      return matchesAssignee && (!this.priorityFilter || task.priority === this.priorityFilter)
+        && (!this.statusFilter || task.status === this.statusFilter)
+    },
     clearFilters() {
       this.query = ''
       this.typeFilter = ''
+      if (this.view === 'board') this.clearBoardFilters()
+    },
+    clearBoardFilters() {
       this.priorityFilter = ''
+      this.assigneeFilter = ''
+      this.statusFilter = ''
     },
     async loadSection(key) {
       this.clearFilters()
+      this.clearBoardFilters()
+      this.sortBy = 'newest'
       this.view = storedView(key)
       this.tasks = []
       this.creating = false
@@ -285,4 +330,5 @@ export default {
 .tasks-list th { background: var(--bg-head); color: var(--fg-secondary); font-size: 13px; font-weight: 600; }
 .tasks-list tbody tr:hover { background: var(--bg-muted); }
 .tasks-list tbody tr:last-child td { border-bottom: 0; }
+.tasks-board--single { grid-template-columns: minmax(225px, 360px); }
 </style>
