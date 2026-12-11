@@ -27,7 +27,7 @@
     </button>
     <DropdownMenu v-if="editor.isActive('table')">
       <template #trigger="{ toggle }">
-        <button class="toolbar__btn toolbar__btn--on" type="button" title="Таблица" aria-label="Таблица" @click="toggle"><TableIcon/></button>
+        <button class="toolbar__btn toolbar__btn--on" type="button" title="Действия с таблицей" aria-label="Действия с таблицей" @click="toggle"><TableIcon/></button>
       </template>
       <button v-for="action in TABLE_ACTIONS" :key="action.label" class="dropdown__item" :class="{ 'dropdown__item--danger': action.danger }" type="button"
               @click="action.run(chain())">
@@ -35,6 +35,10 @@
       </button>
     </DropdownMenu>
     <button v-else class="toolbar__btn" type="button" title="Таблица" aria-label="Таблица" @click="chain().insertTable(TABLE_SIZE).run()"><TableIcon/></button>
+    <button v-if="editor.isActive('table')" class="toolbar__block" type="button"
+            title="Добавить строку под текущей" @mousedown.prevent @click="chain().addRowAfter().run()">
+      <PlusIcon/> Строка
+    </button>
     <button class="toolbar__btn" :class="{ 'toolbar__btn--on': editor.isActive('codeBlock') }" type="button" title="Код" aria-label="Код"
             @click="chain().toggleCodeBlock().run()">
       <CodeIcon/>
@@ -75,6 +79,7 @@ import ItalicIcon from "@/components/Icons/ItalicIcon.vue";
 import LinkIcon from "@/components/Icons/LinkIcon.vue";
 import ListIcon from "@/components/Icons/ListIcon.vue";
 import OrderedListIcon from "@/components/Icons/OrderedListIcon.vue";
+import PlusIcon from "@/components/Icons/PlusIcon.vue";
 import StrikeIcon from "@/components/Icons/StrikeIcon.vue";
 import TableIcon from "@/components/Icons/TableIcon.vue";
 import TaskListIcon from "@/components/Icons/TaskListIcon.vue";
@@ -112,7 +117,7 @@ const TABLE_ACTIONS = Object.freeze([
 export default {
   name: 'WikiToolbar',
   components: {
-    DropdownMenu, CheckSmallIcon, ChevronDownIcon, CodeIcon, CubeIcon, ImageIcon, InfoIcon, LinkIcon, TableIcon, UndoIcon,
+    DropdownMenu, CheckSmallIcon, ChevronDownIcon, CodeIcon, CubeIcon, ImageIcon, InfoIcon, LinkIcon, PlusIcon, TableIcon, UndoIcon,
   },
   emits: ['link', 'image', 'tms'],
 
