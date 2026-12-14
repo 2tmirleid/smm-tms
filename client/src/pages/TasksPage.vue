@@ -101,6 +101,7 @@ import TaskDialog from "@/components/tasks/TaskDialog.vue";
 
 const PRIORITY_ORDER = ['critical', 'important', 'low']
 const STATUS_ORDER = Object.keys(TASK_STATUSES)
+const BOARD_STATUS_ORDER = ['analysis', ...STATUS_ORDER.filter((status) => status !== 'analysis')]
 const names = new Intl.Collator('ru', { sensitivity: 'base' })
 const SORT_OPTIONS = optionsOf({ newest: 'По номеру ↓', updated: 'По обновлению ↓', priority: 'По приоритету', assignee: 'По исполнителю', status: 'По статусу' })
 const firstAssignee = (task) => task.assignees.map(fullName).sort(names.compare)[0]
@@ -160,9 +161,11 @@ export default {
       return [...this.visibleTasks].sort((a, b) => (compare?.(a, b) || 0) || b.number - a.number)
     },
     lanes() {
-      return Object.entries(TASK_STATUSES).filter(([status]) => !this.statusFilter || status === this.statusFilter).map(([status, title]) => ({
-        status, title, tasks: this.visibleTasks.filter((task) => task.status === status),
-      }))
+      return BOARD_STATUS_ORDER
+        .filter((status) => !this.statusFilter || status === this.statusFilter)
+        .map((status) => ({
+          status, title: TASK_STATUSES[status], tasks: this.visibleTasks.filter((task) => task.status === status),
+        }))
     },
   },
   watch: {
