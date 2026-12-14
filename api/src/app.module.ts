@@ -1,3 +1,4 @@
+import {PlanningModule} from "./planning/planning.module.js";
 import {TaskModule} from "./tasks/task.module.js";
 import {NotesModule} from './notes/notes.module.js';
 import {Module} from "@nestjs/common";
@@ -33,6 +34,7 @@ import {NotificationModule} from "./notifications/notification.module.js";
         NotificationModule,
         NotesModule,
         TaskModule,
+        PlanningModule,
     ],
     controllers: [],
     providers: []

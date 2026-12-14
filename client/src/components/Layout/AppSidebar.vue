@@ -25,6 +25,18 @@
             <span class="nav-item__label">Дефекты</span>
             <span class="nav-item__count" title="Открытые">{{ current.openDefectsCount }}</span>
           </RouterLink>
+          <RouterLink :to="{ name: 'roadmap', params: { key: current.key } }" class="nav-item nav-item--section"
+                      :title="collapsed ? 'Роадмап' : null" :class="{ 'nav-item--active': $route.meta.section === 'roadmap' }">
+            <PlanIcon/><span class="nav-item__label">Роадмап</span>
+          </RouterLink>
+          <RouterLink :to="{ name: 'diagrams', params: { key: current.key } }" class="nav-item nav-item--section"
+                      :title="collapsed ? 'Диаграммы' : null" :class="{ 'nav-item--active': $route.meta.section === 'diagrams' }">
+            <TableIcon/><span class="nav-item__label">Диаграммы</span>
+          </RouterLink>
+          <RouterLink :to="{ name: 'boards', params: { key: current.key } }" class="nav-item nav-item--section"
+                      :title="collapsed ? 'Доски' : null" :class="{ 'nav-item--active': $route.meta.section === 'boards' }">
+            <PencilIcon/><span class="nav-item__label">Доски</span>
+          </RouterLink>
         </template>
         <RouterLink
             :to="{ name: 'wiki', params: { key: current.key } }"
@@ -75,6 +87,8 @@ import UserAvatar from "@/components/UserAvatar.vue";
 import LogOutIcon from "@/components/Icons/LogOutIcon.vue";
 import ShieldIcon from "@/components/Icons/ShieldIcon.vue";
 import FolderClosedIcon from "@/components/Icons/FolderClosedIcon.vue";
+import PlanIcon from "@/components/Icons/PlanIcon.vue";
+import TableIcon from "@/components/Icons/TableIcon.vue";
 import TaskListIcon from "@/components/Icons/TaskListIcon.vue";
 import BugIcon from "@/components/Icons/BugIcon.vue";
 import PencilIcon from "@/components/Icons/PencilIcon.vue";
@@ -83,7 +97,7 @@ import ProjectSwitcher from "@/components/Layout/ProjectSwitcher.vue";
 
 export default {
   name: 'AppSidebar',
-  components: {TaskListIcon, UserAvatar, LogOutIcon, ShieldIcon, FolderClosedIcon, BugIcon, BookIcon, PencilIcon, ProjectSwitcher},
+  components: {PlanIcon, TableIcon, TaskListIcon, UserAvatar, LogOutIcon, ShieldIcon, FolderClosedIcon, BugIcon, BookIcon, PencilIcon, ProjectSwitcher},
 
   computed: {
     ...mapState(useAuthStore, ['user']),

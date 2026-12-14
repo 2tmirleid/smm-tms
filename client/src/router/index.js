@@ -1,3 +1,4 @@
+import PlanningPage, { PLANNING_TITLES } from '@/pages/PlanningPage.vue'
 import TasksPage from '@/pages/TasksPage.vue'
 import NotesPage from '@/pages/NotesPage.vue'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -113,6 +114,13 @@ const routes = [
                 props: (route) => ({ projectKey: projectKeyOf(route), number: optionalNumber(route.params.task) }),
                 meta: { section: 'tasks', breadcrumbs: (route) => [projectCrumb(route), crumb('Задачи')] },
             },
+            ...Object.entries(PLANNING_TITLES).map(([kind, title]) => ({
+                path: `projects/:key/${kind}`,
+                name: kind,
+                component: { ...PlanningPage, projectSection: kind },
+                props: (route) => ({ projectKey: projectKeyOf(route), kind }),
+                meta: { section: kind, breadcrumbs: (route) => [projectCrumb(route), crumb(title)] },
+            })),
             defectsRoute('', 'defects', 'summary'),
             defectsRoute('/new', 'defect-new', 'new'),
             defectsRoute('/:number(\\d+)', 'defect', 'view'),

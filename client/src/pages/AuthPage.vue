@@ -92,7 +92,7 @@
 <script>
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
 import {TOAST} from "@/utils/consts";
-import {isValidEmail, validatePassword} from "@/utils/validation";
+import {isValidEmail} from "@/utils/validation";
 import EyeOffIcon from "@/components/Icons/EyeOffIcon.vue";
 import EyeIcon from "@/components/Icons/EyeIcon.vue";
 import {mapActions} from "pinia";
@@ -137,16 +137,6 @@ export default {
 
       if (!isValidEmail(email)) {
         this.$toast.error(TOAST.TITLES.AUTH.ERROR, TOAST.DESCRIPTIONS.INVALID_EMAIL)
-        return
-      }
-
-      const failed = validatePassword(passwd)
-      if (failed.length) {
-        this.$toast.error(
-            TOAST.TITLES.AUTH.ERROR,
-            TOAST.DESCRIPTIONS.AUTH.PASSWD_REQUIREMENTS,
-            failed,
-        )
         return
       }
 

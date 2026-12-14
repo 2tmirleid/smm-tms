@@ -6,8 +6,8 @@ export class LoginDto {
     @IsEmail({}, {message: 'Почта указана в неверном формате'})
     email: string;
 
-    @ApiProperty()
-    @IsString()
+    @ApiProperty({type: String, description: 'Пароль учётной записи в виде строки JSON', example: 'your-password'})
+    @IsString({message: 'Передайте пароль строкой в поле password'})
     @IsNotEmpty({message: 'Введите пароль'})
     password: string;
 

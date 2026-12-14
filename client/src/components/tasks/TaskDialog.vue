@@ -1,7 +1,7 @@
 <template>
   <BaseModal :title="number ? taskCode(projectKey, number) : 'Новая задача'" :width="940" @close="close">
     <template v-if="task && number !== null" #actions>
-      <WatchButton :project-key="projectKey" kind="tasks" :ref-id="number"/>
+      <WatchButton class="btn btn-sm task-watch" :project-key="projectKey" kind="tasks" :ref-id="number"/>
     </template>
     <p v-if="loadError" role="alert">{{ loadError }}</p>
     <p v-else-if="number && !task" role="status">Загружаем…</p>
@@ -249,6 +249,9 @@ export default {
 </script>
 
 <style scoped>
+.task-watch { white-space: nowrap; gap: 6px; }
+.task-watch.watch--on { border-color: var(--notice-quote-line); background: var(--brand-soft); color: var(--brand-fill); }
+.task-watch.watch--on:hover:not(:disabled) { border-color: var(--brand-fill); color: var(--brand); }
 .task-editor, .task-field { display: grid; gap: 8px; }
 .task-editor { gap: 16px; }
 .task-fields, .task-properties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

@@ -4,6 +4,7 @@
       :class="{ 'watch--on': state?.watching }"
       type="button"
       :disabled="!state || isBusy"
+      :aria-pressed="state?.watching ?? false"
       :title="title"
       @click="toggle"
   >
