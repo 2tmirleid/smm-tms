@@ -34,6 +34,9 @@ describe('Задачи проекта', () => {
         await app.as(qa).post(left, {title: 'Чужой исполнитель', assigneeIds: [outsider.id]}).expect(400);
 
         const number = created[0].body.number;
+        const analyzed = await app.as(analyst).patch(`${left}/${number}`, {status: 'analysis'}).expect(200);
+        expect(analyzed.body.status).toBe('analysis');
+        expect((await app.as(analyst).get(`${left}/${number}`).expect(200)).body.status).toBe('analysis');
         const moved = await app.as(analyst).patch(`${left}/${number}`, {status: 'review'}).expect(200);
         expect(moved.body.status).toBe('review');
         expect(moved.body.assignees).toHaveLength(2);
