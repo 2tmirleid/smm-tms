@@ -11,7 +11,7 @@ export interface Subject {
     id: number;
 }
 
-export const WATCHABLE: readonly SubjectKind[] = [SubjectKind.Defect, SubjectKind.WikiPage];
+export const WATCHABLE: readonly SubjectKind[] = [SubjectKind.Task, SubjectKind.Defect, SubjectKind.WikiPage];
 
 /**
  * Отслеживание. Автор, владелец, ревьюер и комментаторы подписываются сами (auto); кнопкой «Отслеживать»

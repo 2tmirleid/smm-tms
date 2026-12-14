@@ -1,5 +1,6 @@
 import { markRaw } from 'vue'
 import { PROJECT_ROLES } from '@/utils/consts'
+import { taskCode } from "@/utils/tasks"
 import { DEFECT_STATUSES, defectCode } from '@/utils/defects'
 import { plural, shortName } from '@/utils/user'
 import { dayMonthShort } from '@/utils/date'
@@ -16,7 +17,7 @@ export const NOTIFICATION_FILTERS = Object.freeze([
     { key: 'direct', label: 'Мне', count: 'direct' },
 ])
 
-const SECTIONS = { defect: 'Дефекты', wiki_page: 'Вики', project: 'Проект' }
+const SECTIONS = { task: 'Задачи', defect: 'Дефекты', wiki_page: 'Вики', project: 'Проект' }
 
 // Значок типа: цвета — как в макете P1 (красный — дефекты и падения, синий — обсуждение, охра — вики)
 const TONES = {
@@ -27,6 +28,7 @@ const TONES = {
 }
 
 const KIND_OF_TYPE = {
+    task_comment: 'comment',
     defect_created: 'defect', defect_status: 'defect', defect_comment: 'comment',
     wiki_comment: 'comment', wiki_outdated: 'wiki', wiki_review_due: 'wiki', wiki_edited: 'wiki',
     mention: 'comment', project_added: 'project', project_role: 'project',
@@ -39,6 +41,7 @@ const code = (value) => ({ kind: 'code', value })
 /** `BILL-1042` Название, `BUG-12` Название или «Страница» — о чём уведомление */
 function subjectParts(notice) {
     const { data } = notice
+    if (notice.subjectKind === 'task') return [code(taskCode(notice.project.key, data.number)), text(` ${data.title}`)]
     if (notice.subjectKind === 'defect') return [code(defectCode(data.number)), text(` ${data.title}`)]
     if (notice.subjectKind === 'wiki_page') return [text('странице '), bold(`«${data.title}»`)]
     return []
@@ -49,6 +52,7 @@ function subjectParts(notice) {
 const MESSAGES = {
     defect_created: (notice) => [text('новый дефект '), ...subjectParts(notice)],
     defect_status: (notice) => [text('статус '), code(defectCode(notice.data.number)), text(` — «${DEFECT_STATUSES[notice.data.to] ?? notice.data.to}»`)],
+    task_comment: (notice) => [text('комментарий к задаче '), ...subjectParts(notice)],
     defect_comment: (notice) => [text('комментарий к '), ...subjectParts(notice)],
     wiki_comment: (notice) => [text('комментарий к '), ...subjectParts(notice)],
     mention: (notice) => [text('упоминание вас в '), ...subjectParts(notice)],
@@ -89,6 +93,7 @@ function capitalize(parts) {
 /** Куда ведёт уведомление */
 export function routeOf({ subjectKind, data, project }) {
     const key = project.key
+    if (subjectKind === 'task') return { name: 'tasks', params: { key, task: data.number } }
     if (subjectKind === 'defect') return { name: 'defect', params: { key, number: data.number } }
     if (subjectKind === 'wiki_page') return { name: 'wiki-page', params: { key, page: data.pageId } }
     return { name: 'wiki', params: { key } }
@@ -96,6 +101,7 @@ export function routeOf({ subjectKind, data, project }) {
 
 /** «Отписаться от дефекта» и т. п. — пункт меню уведомления */
 export const UNWATCH_LABELS = Object.freeze({
+    task: 'Отписаться от задачи',
     defect: 'Отписаться от дефекта',
     wiki_page: 'Отписаться от страницы',
 })

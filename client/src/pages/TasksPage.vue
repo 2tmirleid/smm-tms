@@ -1,5 +1,5 @@
 <template>
-  <section class="tasks-page">
+  <section class="tasks-page" :class="{ 'tasks-page--board': view === 'board' }">
     <header class="tasks-header">
       <div class="tasks-heading"><h1>Задачи</h1><span v-if="project" class="tasks-total">{{ tasks.length }}</span></div>
       <div class="tasks-actions">
@@ -37,6 +37,7 @@
             <h2><span class="tasks-dot" :data-status="lane.status"></span>{{ lane.title }}</h2>
             <span class="tasks-muted">{{ lane.tasks.length }}</span>
           </header>
+          <div class="tasks-lane-content">
           <p v-if="!lane.tasks.length" class="tasks-muted tasks-lane-empty">Нет задач</p>
           <RouterLink v-for="task in lane.tasks" :key="task.number" :to="taskRoute(task.number)"
                       class="tasks-card" :draggable="canEdit && !moving" @dragstart="startDrag($event, task)" @dragend="endDrag">
@@ -50,6 +51,7 @@
               </span>
             </span>
           </RouterLink>
+          </div>
         </section>
       </div>
       <p v-else-if="!tasks.length" class="tasks-muted">Задач пока нет.</p>
@@ -100,7 +102,7 @@ import TaskDialog from "@/components/tasks/TaskDialog.vue";
 const PRIORITY_ORDER = ['critical', 'important', 'low']
 const STATUS_ORDER = Object.keys(TASK_STATUSES)
 const names = new Intl.Collator('ru', { sensitivity: 'base' })
-const SORT_OPTIONS = optionsOf({ newest: 'По номеру ↓', priority: 'По приоритету', assignee: 'По исполнителю', status: 'По статусу' })
+const SORT_OPTIONS = optionsOf({ newest: 'По номеру ↓', updated: 'По обновлению ↓', priority: 'По приоритету', assignee: 'По исполнителю', status: 'По статусу' })
 const firstAssignee = (task) => task.assignees.map(fullName).sort(names.compare)[0]
 
 const VIEWS = { board: 'Канбан', list: 'Список' }
@@ -146,6 +148,7 @@ export default {
     },
     sortedTasks() {
       const compare = {
+        updated: (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
         priority: (a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority),
         status: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
         assignee: (a, b) => {
@@ -271,7 +274,7 @@ export default {
 .tasks-actions { gap: 12px; flex-wrap: wrap; }
 .tasks-toggle { gap: 4px; }
 .tasks-toggle [aria-pressed='true'] { background: var(--bg-muted); color: var(--fg-strong-2); box-shadow: inset 0 0 0 1px currentColor; }
-.tasks-board { display: grid; grid-template-columns: repeat(4, minmax(225px, 1fr)); gap: 14px; overflow-x: auto; padding: 2px 0 12px; align-items: start; }
+.tasks-board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 14px; overflow-x: auto; padding: 2px 0 12px; align-items: stretch; }
 .tasks-lane { background: var(--bg-muted); min-height: 180px; border-radius: 10px; padding: 10px; border: 1px solid transparent; }
 .tasks-lane--target { border-color: currentColor; }
 .tasks-lane-head, .tasks-card-top, .tasks-card-foot { justify-content: space-between; gap: 8px; }
@@ -331,4 +334,11 @@ export default {
 .tasks-list tbody tr:hover { background: var(--bg-muted); }
 .tasks-list tbody tr:last-child td { border-bottom: 0; }
 .tasks-board--single { grid-template-columns: minmax(225px, 360px); }
+.tasks-page--board { height: calc(100dvh - var(--h-topbar)); box-sizing: border-box; flex: none; display: flex; flex-direction: column; overflow: hidden; }
+.tasks-page--board .tasks-filters { flex-shrink: 0; }
+.tasks-board { flex: 1; min-height: 0; overflow-y: hidden; }
+.tasks-lane { display: flex; flex-direction: column; min-height: 0; }
+.tasks-lane-head { flex-shrink: 0; }
+.tasks-lane-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.tasks-dot[data-status="analysis"] { background: #8157b0; }
 </style>

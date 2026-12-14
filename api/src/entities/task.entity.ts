@@ -2,13 +2,13 @@ import {Check, Column, CreateDateColumn, Entity, JoinColumn, JoinTable, ManyToMa
 import {ProjectEntity} from "./project.entity.js";
 import {UserEntity} from "./user.entity.js";
 
-export enum TaskStatus { Open = 'open', InProgress = 'in_progress', Review = 'review', Done = 'done' }
+export enum TaskStatus { Open = 'open', Analysis = 'analysis', InProgress = 'in_progress', Review = 'review', Done = 'done' }
 export enum TaskType { Task = 'task', Bug = 'bug' }
 export enum TaskPriority { Low = 'low', Important = 'important', Critical = 'critical' }
 
 @Entity({name: 'tasks'})
 @Unique('tasks_project_number_key', ['projectId', 'number'])
-@Check('tasks_status_check', "status IN ('open', 'in_progress', 'review', 'done')")
+@Check('tasks_status_check', "status IN ('open', 'analysis', 'in_progress', 'review', 'done')")
 @Check('tasks_type_check', "type IN ('task', 'bug')")
 @Check('tasks_priority_check', "priority IN ('low', 'important', 'critical')")
 export class TaskEntity {

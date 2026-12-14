@@ -21,7 +21,7 @@ export const pageSubject = (page: WikiPageEntity): Subject => ({kind: SubjectKin
 /** Где оставили комментарий: объект, его подпись в уведомлении и кто подписан на него сам */
 export interface CommentTarget {
     subject: Subject;
-    type: NotificationType.DefectComment | NotificationType.WikiComment;
+    type: NotificationType.TaskComment | NotificationType.DefectComment | NotificationType.WikiComment;
     /** number и title — сценарий/дефект; pageId и title — страница */
     data: Record<string, unknown>;
     /** Автор, владелец объекта: подписываются на обсуждение сами */

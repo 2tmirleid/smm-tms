@@ -10,6 +10,8 @@ import {TaskCommentEntity} from "../entities/task.comment.entity.js";
 import {TaskEntity} from "../entities/task.entity.js";
 import {hasRole, ProjectAccess} from "../projects/project.access.js";
 import {summaryOf, UserSummaryDto} from "../users/dto/user.summary.dto.js";
+import {NotificationEvents} from "../notifications/notification.events.js";
+import {NotificationType, SubjectKind} from "../entities/notification.entity.js";
 import {CommentDto} from "../utils/comment.dto.js";
 import {CreateTaskDto, UpdateTaskDto} from "./task.dto.js";
 
@@ -27,6 +29,7 @@ export class TaskService {
         private readonly db: DataSource,
         private readonly access: ProjectAccess,
         private readonly files: AttachmentStore,
+        private readonly events: NotificationEvents,
     ) {}
 
     async list(key: string, user: AuthUser) {
@@ -118,8 +121,19 @@ export class TaskService {
     }
 
     async addComment(key: string, user: AuthUser, number: number, body: string) {
-        const taskId = await this.taskId((await this.writable(key, user)).id, number);
+        const project = await this.writable(key, user);
+        const task = await this.tasks.findOne({
+            where: {projectId: project.id, number}, relations: {assignees: true},
+        });
+        if (!task) throw new NotFoundException('Задача не найдена');
+        const taskId = task.id;
         const comment = await this.comments.save(this.comments.create({taskId, authorId: user.id, body}));
+        await this.events.commented(project, {
+            subject: {kind: SubjectKind.Task, id: taskId},
+            type: NotificationType.TaskComment,
+            data: {number, title: task.title},
+            participants: [task.authorId, ...task.assignees.map(({id}) => id)],
+        }, body, user.id);
         return this.comment(taskId, comment.id);
     }
 

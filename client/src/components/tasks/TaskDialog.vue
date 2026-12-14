@@ -1,5 +1,8 @@
 <template>
   <BaseModal :title="number ? taskCode(projectKey, number) : 'Новая задача'" :width="940" @close="close">
+    <template v-if="task && number !== null" #actions>
+      <WatchButton :project-key="projectKey" kind="tasks" :ref-id="number"/>
+    </template>
     <p v-if="loadError" role="alert">{{ loadError }}</p>
     <p v-else-if="number && !task" role="status">Загружаем…</p>
     <template v-else>
@@ -76,7 +79,7 @@
             </section>
             <section class="task-section">
               <h3>Комментарии</h3>
-              <CommentThread :api="resources.comments" :me="user" :can-comment="canEdit" :can-moderate="canModerate"/>
+              <CommentThread :api="resources.comments" :me="user" :can-comment="canEdit" :members="members" :can-moderate="canModerate"/>
             </section>
           </div>
           <aside class="task-sidebar" aria-label="Свойства задачи">
@@ -122,6 +125,7 @@ import {dateTimeShort} from "@/utils/date";
 import {fullName} from "@/utils/user";
 import {TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES, taskCode} from "@/utils/tasks";
 import AttachmentList from "@/components/AttachmentList.vue";
+import WatchButton from "@/components/inbox/WatchButton.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import CommentThread from "@/components/CommentThread.vue";
 import {optionsOf} from "@/utils/options";
@@ -137,7 +141,7 @@ const SELECT_FIELDS = [
 ]
 
 export default {
-  components: {AttachmentList, BaseModal, CommentThread, MarkdownText, SelectField, UserAvatar, XIcon},
+  components: {AttachmentList, BaseModal, CommentThread, MarkdownText, SelectField, UserAvatar, WatchButton, XIcon},
   emits: ['close', 'saved'],
   props: {
     projectKey: { type: String, required: true },

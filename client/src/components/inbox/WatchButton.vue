@@ -29,7 +29,7 @@ export default {
 
   props: {
     projectKey: { type: String, required: true },
-    kind: { type: String, required: true, validator: (value) => ['scenarios', 'defects', 'wiki-pages'].includes(value) },
+    kind: { type: String, required: true, validator: (value) => ['tasks', 'defects', 'wiki-pages'].includes(value) },
     refId: { type: Number, required: true },
   },
 
@@ -41,7 +41,7 @@ export default {
     title() {
       if (!this.state) return ''
       const who = `Отслеживают ${watchersLabel(this.state.watchers)}`
-      return this.state.watching ? `${who}. Нажмите, чтобы не получать уведомления` : `${who}. Уведомления о комментариях и изменениях`
+      return this.state.watching ? `${who}. Нажмите, чтобы не получать уведомления` : `${who}. ${this.kind === 'tasks' ? 'Уведомления о комментариях' : 'Уведомления о комментариях и изменениях'}`
     },
   },
 

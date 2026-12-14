@@ -5,6 +5,7 @@ import {UserEntity} from "./user.entity.js";
 /** О чём уведомление: вид объекта; ссылку на него клиент собирает из data */
 export enum SubjectKind {
     Scenario = 'scenario',
+    Task = 'task',
     Defect = 'defect',
     Run = 'run',
     WikiPage = 'wiki_page',
@@ -18,6 +19,7 @@ export enum NotificationType {
     CiFailed = 'ci_failed',
     DefectCreated = 'defect_created',
     DefectStatus = 'defect_status',
+    TaskComment = 'task_comment',
     DefectComment = 'defect_comment',
     ScenarioReview = 'scenario_review',
     ScenarioReviewed = 'scenario_reviewed',

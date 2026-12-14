@@ -1,5 +1,6 @@
 export const TASK_STATUSES = Object.freeze({
     open: 'Открыто',
+    analysis: 'Аналитика',
     in_progress: 'В работе',
     review: 'Ревью',
     done: 'Готово',
