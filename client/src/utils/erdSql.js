@@ -77,14 +77,28 @@ function splitSql(sql, separator) {
     const parts = []
     let buffer = ''
     let depth = 0
+    let brackets = 0
     let quoted = ''
+    let escapedString = false
     for (let i = 0; i < sql.length; i++) {
         const char = sql[i]
         const next = sql[i + 1]
         if (quoted) {
             buffer += char
-            if (char === quoted && next === quoted) buffer += sql[++i]
+            if (escapedString && char === '\\' && next !== undefined) buffer += sql[++i]
+            else if (char === quoted && next === quoted) buffer += sql[++i]
             else if (char === quoted) quoted = ''
+        } else if (char === '$' && !/[\w$]/.test(sql[i - 1] ?? '')) {
+            const tag = /^\$(?:[a-z_][a-z0-9_]*)?\$/i.exec(sql.slice(i))?.[0]
+            if (!tag) { buffer += char; continue }
+            const end = sql.indexOf(tag, i + tag.length)
+            if (end < 0) throw new Error('Незакрытая dollar-кавычка в SQL')
+            buffer += sql.slice(i, end + tag.length)
+            i = end + tag.length - 1
+        } else if (char === '\\' && separator === ';' && !buffer.trim()) {
+            const end = sql.indexOf('\n', i)
+            parts.push(sql.slice(i, end < 0 ? sql.length : end).trim())
+            i = end < 0 ? sql.length : end
         } else if (char === '-' && next === '-') {
             while (i < sql.length && sql[i] !== '\n') i++
             buffer += ' '
@@ -99,31 +113,40 @@ function splitSql(sql, separator) {
             if (nested) throw new Error('Незакрытый комментарий SQL')
             i--
             buffer += ' '
-        } else if (char === separator && depth === 0) {
+        } else if (depth === 0 && brackets === 0 && (typeof separator === 'function' ? separator(sql, i) : char === separator)) {
             if (buffer.trim()) parts.push(buffer.trim())
-            buffer = ''
+            buffer = typeof separator === 'function' ? char : ''
         } else {
-            if (char === '"' || char === "'") quoted = char
+            if (char === '"' || char === "'") {
+                quoted = char
+                escapedString = char === "'" && /(?:^|[^\w$])e$/i.test(buffer)
+            }
             if (char === '(') depth++
+            if (char === '[') brackets++
+            if (char === ']' && --brackets < 0) throw new Error('Лишняя закрывающая скобка')
             if (char === ')' && --depth < 0) throw new Error('Лишняя закрывающая скобка')
             buffer += char
         }
     }
-    if (quoted || depth) throw new Error('Незакрытая кавычка или скобка в SQL')
+    if (quoted || depth || brackets) throw new Error('Незакрытая кавычка или скобка в SQL')
     if (buffer.trim()) parts.push(buffer.trim())
     return parts
 }
 
-const references = regexp('^REFERENCES\\s+(' + qualified + ')\\s*\\(([^)]*)\\)\\s*(.*)$')
+const references = regexp('^REFERENCES\\s+(' + qualified + ')(?:\\s*\\(([^)]*)\\))?\\s*([\\s\\S]*)$')
 const foreign = /^FOREIGN\s+KEY\s*\(([^)]*)\)\s+(REFERENCES\b[\s\S]*)$/i
 const constraintName = regexp('^CONSTRAINT\\s+' + identifier + '\\s+')
 const defaultExpression = /^(?:'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null|current_timestamp|current_date|now\(\)|gen_random_uuid\(\))(?:\s*::\s*(?:[a-z][a-z0-9_]*(?:\[\])?))?(?=\s|$)/i
 const relationActions = /^(?:ON\s+(?:DELETE|UPDATE)\s+(?:NO ACTION|RESTRICT|CASCADE|SET NULL|SET DEFAULT)\s*){0,2}$/i
 
-function parseReference(value, fromTable, fromNames, pending) {
+
+function parseReference(value, fromTable, fromNames, pending, skipped, searchPath) {
     const match = references.exec(value)
-    if (!match || !relationActions.test(match[3])) throw new Error('Неподдерживаемое определение внешнего ключа: ' + value)
-    pending.push({fromTable, fromNames, toName: nameParts(match[1]), toNames: keys(match[2]), actions: match[3].trim()})
+    if (!match) throw new Error('Не удалось разобрать REFERENCES')
+    const actions = (match[3].match(/ON\s+(?:DELETE|UPDATE)\s+(?:NO ACTION|RESTRICT|CASCADE|SET NULL|SET DEFAULT)/gi) ?? []).join(' ')
+    const extra = match[3].replace(/ON\s+(?:DELETE|UPDATE)\s+(?:NO ACTION|RESTRICT|CASCADE|SET NULL|SET DEFAULT)/gi, '').trim()
+    if (extra) skipped.push({sql: value, reason: 'Параметры внешнего ключа: ' + extra})
+    pending.push({fromTable, fromNames, toName: nameParts(match[1]), toNames: match[2] ? keys(match[2]) : null, actions, searchPath})
 }
 
 function columnIds(table, names) {
@@ -134,91 +157,147 @@ function columnIds(table, names) {
     })
 }
 
+// Границы параметров столбца ищем вне скобок и SQL-строк.
+const columnBoundary = (sql, i) => i > 0 && /\s/.test(sql[i - 1])
+    && /^(?:PRIMARY\s+KEY|NOT\s+NULL|NULL|UNIQUE|REFERENCES|DEFAULT|CHECK|CONSTRAINT|COLLATE|GENERATED|STORAGE|COMPRESSION)\b/i.test(sql.slice(i))
+    && !/(?:\bNOT|\bSET|\bDEFAULT|\bBY)\s*$/i.test(sql.slice(0, i))
+
 export function importSql(sql) {
     const tables = []
     const pending = []
     const deferred = []
+    const primaryOrders = new Map()
+    const skipped = []
+    const report = (sql, reason) => skipped.push({sql, reason})
+    let searchPath = ['public']
+
+    function findTable(parts, paths) {
+        const [name, schema] = [...parts].reverse()
+        const candidates = tables.filter((table) => table.name === name)
+        for (const candidate of schema ? [schema] : paths) {
+            const match = candidates.find((table) => (table.schema || 'public') === candidate)
+            if (match) return match
+        }
+        throw new Error('Таблица не найдена в SQL: ' + parts.join('.'))
+    }
+
+    function addColumn(table, definition, paths) {
+        const column = regexp('^(' + identifier + ')\\s+([\\s\\S]+)$').exec(definition)
+        if (!column) throw new Error('Не удалось разобрать объявление столбца')
+        const [rawType, ...clauses] = splitSql(column[2], columnBoundary)
+        if (!rawType) throw new Error('Отсутствует тип столбца')
+        const type = normalizeType(rawType) ?? rawType
+        const field = {id: planningId(), name: ident(column[1]), type, pk: false, unique: false, required: false}
+        if (table.columns.some(({name}) => name === field.name)) throw new Error('Повторяющийся столбец: ' + field.name)
+        table.columns.push(field)
+        for (const clause of clauses) {
+            if (/^PRIMARY\s+KEY\b/i.test(clause)) field.pk = true
+            else if (/^NOT\s+NULL\b/i.test(clause)) field.required = true
+            else if (/^UNIQUE\b/i.test(clause)) field.unique = true
+            else if (/^REFERENCES\b/i.test(clause)) {
+                try { parseReference(clause, table, [field.name], pending, skipped, paths) }
+                catch (error) { report(clause, error.message) }
+            } else if (/^DEFAULT\s+/i.test(clause)) {
+                const value = clause.replace(/^DEFAULT\s+/i, '')
+                if (defaultExpression.exec(value)?.[0] === value) field.defaultValue = value
+                else report(clause, 'DEFAULT не перенесён')
+            } else if (!/^(?:NULL|CONSTRAINT\s+)/i.test(clause)) report(clause, 'Свойство столбца не перенесено')
+        }
+    }
+
+    const createTable = regexp('^CREATE\\s+(?:(?:UNLOGGED|TEMPORARY|TEMP)\\s+)?TABLE\\s+(?:IF NOT EXISTS\\s+)?(' + qualified + ')\\s*\\(([\\s\\S]*?)\\)((?:\\s+(?:TABLESPACE\\s+' + identifier + '|WITH\\s*\\([^)]*\\)|PARTITION\\s+BY\\s+[\\s\\S]+))*)$')
+    const alterTable = regexp('^ALTER\\s+TABLE\\s+(?:IF EXISTS\\s+)?(?:ONLY\\s+)?(' + qualified + ')\\s+([\\s\\S]+)$')
+
     for (const statement of splitSql(sql, ';')) {
-        if (regexp('^CREATE\\s+SCHEMA\\s+(?:IF NOT EXISTS\\s+)?' + identifier + '$').test(statement)) continue
-        const create = regexp('^CREATE\\s+TABLE\\s+(?:IF NOT EXISTS\\s+)?(' + qualified + ')\\s*\\(([\\s\\S]*)\\)$').exec(statement)
-        if (!create) {
-            const alter = regexp('^ALTER\\s+TABLE\\s+(?:ONLY\\s+)?(' + qualified + ')\\s+ADD\\s+([\\s\\S]+)$').exec(statement)
-            if (!alter) throw new Error('Поддерживаются CREATE TABLE и ALTER TABLE … ADD с ключами: ' + statement.slice(0, 100))
-            deferred.push({name: nameParts(alter[1]), definition: alter[2]})
+        const path = /^SET\s+(?:LOCAL\s+|SESSION\s+)?search_path\s*(?:TO|=)\s*(.+)$/is.exec(statement)
+        if (path) {
+            searchPath = splitSql(path[1], ',').filter((name) => regexp('^' + identifier + '$').test(name))
+                .map(ident).filter((name) => name !== '$user')
+            if (!searchPath.length) searchPath = ['public']
+            report(statement, 'Использован при разрешении имён')
             continue
         }
-        const [name, schema = ''] = nameParts(create[1]).reverse()
-        const table = {id: planningId(), schema, name, columns: [], uniqueGroups: [],
-            x: 30 + tables.length % 3 * 330, y: 30 + Math.floor(tables.length / 3) * 280}
-        if (tables.some((item) => tableKey(item) === tableKey(table))) throw new Error('Повторяющаяся таблица: ' + name)
+        const create = createTable.exec(statement)
+        if (!create) {
+            const alter = alterTable.exec(statement)
+            if (alter) {
+                for (const action of splitSql(alter[2], ',')) {
+                    deferred.push({name: nameParts(alter[1]), definition: action, alter: true, searchPath})
+                }
+            } else report(statement, /^CREATE\s+TABLE\b/i.test(statement) ? 'Форма CREATE TABLE не поддерживается' : 'Команда не входит в ER-схему')
+            continue
+        }
+        const [name, explicitSchema] = nameParts(create[1]).reverse()
+        const schema = explicitSchema ?? (searchPath[0] === 'public' ? '' : searchPath[0])
+        const table = {id: planningId(), schema, name, columns: [], uniqueGroups: [], x: 30 + tables.length % 3 * 330, y: 30}
+        if (tables.some((item) => tableKey(item) === tableKey(table))) {
+            report(statement, 'Повторяющаяся таблица')
+            continue
+        }
         tables.push(table)
+        if (create[3]?.trim()) report(name + ': ' + create[3].trim(), 'Параметры хранения или секционирования не перенесены')
         for (const definition of splitSql(create[2], ',')) {
             const rule = definition.replace(constraintName, '')
-            if (/^(PRIMARY\s+KEY|UNIQUE\s*\(|FOREIGN\s+KEY)/i.test(rule)) {
-                deferred.push({table, definition: rule})
-                continue
-            }
-            const column = regexp('^(' + identifier + ')\\s+([\\s\\S]+)$').exec(definition)
-            const spec = column && /^([\s\S]+?)(?=\s+\b(?:PRIMARY\s+KEY|NOT\s+NULL|NULL|UNIQUE|REFERENCES|DEFAULT|CHECK|CONSTRAINT)\b|$)([\s\S]*)$/i.exec(column[2])
-            const type = spec && normalizeType(spec[1])
-            if (!type) throw new Error('Неподдерживаемое определение столбца: ' + definition)
-            const field = {id: planningId(), name: ident(column[1]), type, pk: false, unique: false, required: false}
-            table.columns.push(field)
-            let tail = spec[2].trim()
-            while (tail) {
-                const flag = /^(PRIMARY\s+KEY|NOT\s+NULL|NULL|UNIQUE)\b/i.exec(tail)
-                if (flag) {
-                    const value = flag[1].toUpperCase().replace(/\s+/g, ' ')
-                    if (value === 'PRIMARY KEY') field.pk = true
-                    if (value === 'NOT NULL') field.required = true
-                    if (value === 'UNIQUE') field.unique = true
-                    tail = tail.slice(flag[0].length).trim()
-                } else if (/^DEFAULT\s+/i.test(tail)) {
-                    const value = tail.replace(/^DEFAULT\s+/i, '')
-                    const expression = defaultExpression.exec(value)?.[0]
-                    if (!expression) throw new Error('Неподдерживаемое значение DEFAULT: ' + value)
-                    field.defaultValue = expression
-                    tail = value.slice(expression.length).trim()
-                } else if (/^REFERENCES\b/i.test(tail)) {
-                    parseReference(tail, table, [field.name], pending)
-                    break
-                } else if (constraintName.test(tail)) {
-                    tail = tail.replace(constraintName, '')
-                } else throw new Error('Неподдерживаемое свойство столбца: ' + tail)
+            if (/^(PRIMARY\s+KEY|UNIQUE\b|FOREIGN\s+KEY|CHECK\s*\(|EXCLUDE\b|LIKE\b)/i.test(rule)) {
+                deferred.push({table, definition: rule, searchPath})
+            } else {
+                try { addColumn(table, definition, searchPath) }
+                catch (error) { report(table.name + ': ' + definition, error.message) }
             }
         }
     }
-    if (!tables.length) throw new Error('В SQL нет определений CREATE TABLE')
-    const findTable = (parts, fallback = 'public') => {
-        const [name, schema = fallback] = [...parts].reverse()
-        const table = tables.find((item) => (item.schema || 'public') === schema && item.name === name)
-        if (!table) throw new Error('Таблица не найдена в SQL: ' + schema + '.' + name)
-        return table
-    }
+    if (!tables.length) throw new Error('В SQL нет поддерживаемых определений CREATE TABLE' + (skipped.length ? '. ' + skipped[0].sql.slice(0, 100) : ''))
+
+    const constraints = []
     for (const rule of deferred) {
-        const table = rule.table ?? findTable(rule.name)
-        const definition = rule.definition.replace(constraintName, '')
-        const unique = /^(PRIMARY\s+KEY|UNIQUE)\s*\((.*)\)$/i.exec(definition)
-        const fk = foreign.exec(definition)
-        if (unique) {
-            const ids = columnIds(table, keys(unique[2]))
-            if (/^PRIMARY/i.test(unique[1])) table.columns.forEach((column) => { column.pk = ids.includes(column.id) })
-            else table.uniqueGroups.push(ids)
-        } else if (fk) parseReference(fk[2], table, keys(fk[1]), pending)
-        else throw new Error('Неподдерживаемое ограничение: ' + definition)
+        try {
+            if (!rule.alter) { constraints.push(rule); continue }
+            const add = /^ADD\s+([\s\S]+)$/i.exec(rule.definition)
+            if (!add) { report(rule.name.join('.') + ': ' + rule.definition, 'Действие ALTER TABLE не перенесено'); continue }
+            const table = findTable(rule.name, rule.searchPath)
+            const definition = add[1].replace(constraintName, '')
+            if (/^(PRIMARY\s+KEY|UNIQUE\b|FOREIGN\s+KEY|CHECK\s*\(|EXCLUDE\b)/i.test(definition)) {
+                constraints.push({...rule, table, definition})
+            } else addColumn(table, definition.replace(/^(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?/i, ''), rule.searchPath)
+        } catch (error) { report(rule.definition, error.message) }
     }
+    for (const {table, definition, searchPath: paths} of constraints) {
+        try {
+            const unique = /^(PRIMARY\s+KEY|UNIQUE)\s*\(([^)]*)\)\s*([\s\S]*)$/i.exec(definition)
+            const fk = foreign.exec(definition)
+            if (unique) {
+                const ids = columnIds(table, keys(unique[2]))
+                if (/^PRIMARY/i.test(unique[1])) {
+                    primaryOrders.set(table.id, ids)
+                    table.columns.forEach((column) => { column.pk = ids.includes(column.id) })
+                }
+                else table.uniqueGroups.push(ids)
+                if (unique[3]) report(definition, 'Дополнительные параметры ключа не перенесены')
+            } else if (fk) parseReference(fk[2], table, keys(fk[1]), pending, skipped, paths)
+            else report(definition, 'Ограничение не входит в ER-схему')
+        } catch (error) { report(definition, error.message) }
+    }
+
     let rowY = 30
     for (let index = 0; index < tables.length; index += 3) {
         const row = tables.slice(index, index + 3)
         row.forEach((table) => { table.y = rowY })
         rowY += 120 + 28 * Math.max(...row.map((table) => table.columns.length))
     }
-    const links = pending.map((link) => {
-        const target = findTable(link.toName, link.fromTable.schema || 'public')
-        return {id: planningId(), from: {table: link.fromTable.id, columns: columnIds(link.fromTable, link.fromNames)},
-            to: {table: target.id, columns: columnIds(target, link.toNames)}, actions: link.actions}
-    })
-    return {tables, links}
+    const links = []
+    for (const link of pending) {
+        try {
+            const target = findTable(link.toName, link.searchPath)
+            const columns = link.toNames ? columnIds(target, link.toNames)
+                : primaryOrders.get(target.id) ?? target.columns.filter(({pk}) => pk).map(({id}) => id)
+            if (columns.length !== link.fromNames.length) throw new Error('Не совпадает число столбцов внешнего и целевого ключа')
+            links.push({id: planningId(), from: {table: link.fromTable.id, columns: columnIds(link.fromTable, link.fromNames)},
+                to: {table: target.id, columns}, actions: link.actions})
+        } catch (error) {
+            report(link.fromTable.name + ' (' + link.fromNames.join(', ') + ') REFERENCES ' + link.toName.join('.'), error.message)
+        }
+    }
+    return {tables, links, skipped}
 }
 
 export function exportSql(schema) {

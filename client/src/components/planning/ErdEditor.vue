@@ -5,6 +5,7 @@
                    aria-label="ER-диаграмма" @update:model-value="source = null"/>
       <button v-if="editable" class="btn" type="button" @click="newSchema">Новая схема</button>
       <button v-if="editable" class="btn" type="button" @click="openSql('import')">Импорт SQL</button>
+      <button v-if="importReport" class="btn" type="button" @click="showImportReport = true">Отчёт импорта</button>
       <button v-if="current" class="btn" type="button" @click="openSql('export')">Экспорт SQL</button>
       <button v-if="editable && current" class="btn" type="button" @click="addTable"><PlusIcon/> Таблица</button>
       <button v-if="editable && current" class="btn" type="button" :aria-pressed="linkMode" @click="toggleLinks"><LinkIcon/> Внешний ключ</button>
@@ -87,10 +88,21 @@
       </template>
     </BaseModal>
 
+    <BaseModal v-if="showImportReport && importReport" title="Отчёт импорта DDL" :width="780" @close="showImportReport = false">
+      <p role="status">Таблиц — {{ importReport.tables }}, внешних ключей — {{ importReport.links }}, записей в отчёте — {{ importReport.skipped.length }}.</p>
+      <p v-if="!importReport.skipped.length">Все определения перенесены.</p>
+      <ul v-else class="erd-import-report">
+        <li v-for="({sql: command, reason}, index) in importReport.skipped" :key="index">
+          <strong>{{ reason }}</strong>
+          <code>{{ command.length > 240 ? command.slice(0, 240) + '…' : command }}</code>
+        </li>
+      </ul>
+      <template #footer><button class="btn-primary" type="button" @click="showImportReport = false">К схеме</button></template>
+    </BaseModal>
     <BaseModal v-if="sqlMode" :title="sqlMode === 'import' ? 'Импорт PostgreSQL DDL' : 'Экспорт PostgreSQL DDL'" :width="850" @close="sqlMode = null">
       <form id="erd-sql-form" class="erd-form" @submit.prevent="applyImport">
         <template v-if="sqlMode === 'import'">
-          <p>Вставьте CREATE TABLE и ALTER TABLE … ADD с определениями ключей или выберите SQL-файл. Импорт создаст отдельную схему.</p>
+          <p>Вставьте DDL PostgreSQL или выберите SQL-файл. Импорт создаст отдельную схему и покажет, что удалось перенести.</p>
           <label class="erd-file">Файл SQL <input type="file" accept=".sql,text/plain" @change="readSqlFile"></label>
         </template>
         <textarea v-model="sql" class="field erd-sql" rows="16" spellcheck="false" aria-label="SQL" :readonly="sqlMode === 'export'"/>
@@ -123,7 +135,7 @@ export default {
   props: { content: {type: Object, required: true}, editable: Boolean },
   emits: ['change'],
   data: () => ({activeId: null, linkMode: false, source: null, tableEdit: null, titleEdit: null,
-    sqlMode: null, sql: '', sqlError: '', drag: null, types: PG_TYPES}),
+    sqlMode: null, sql: '', sqlError: '', importReport: null, showImportReport: false, drag: null, types: PG_TYPES}),
   computed: {
     schemas() { return this.content.erDiagrams ?? [] },
     schemaOptions() { return this.schemas.map(({id, title}) => ({value: id, label: title})) },
@@ -290,8 +302,11 @@ export default {
     applyImport() {
       if (!this.editable || this.sqlMode !== 'import') return
       try {
-        this.insertSchema({title: 'Импорт PostgreSQL', ...importSql(this.sql)})
+        const {tables, links, skipped} = importSql(this.sql)
+        this.insertSchema({title: 'Импорт PostgreSQL', tables, links})
+        this.importReport = {tables: tables.length, links: links.length, skipped}
         this.sqlMode = null
+        this.showImportReport = true
       } catch (error) { this.sqlError = error.message }
     },
     downloadSql() {
@@ -342,4 +357,7 @@ export default {
 .erd-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .erd-sql-error { color: #8c3730; white-space: pre-line; }
 @media (max-width: 730px) { .erd-workspace { grid-template-columns: 1fr; } .erd-inspector { border: 0; border-top: 1px solid var(--border); } }
+.erd-import-report { list-style: none; padding: 0; margin: 0; }
+.erd-import-report li { display: grid; gap: 5px; padding: 9px 0; border-top: 1px solid var(--border-soft); }
+.erd-import-report code { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-secondary); }
 </style>
